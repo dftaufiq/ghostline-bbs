@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+data/*.db
+data/*.db-journal
+
+# IMPORTANT (Kiroween rules): the /.kiro directory must stay committed.
+# Do NOT add .kiro/ here — removing it from the repo can disqualify the submission.
