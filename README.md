@@ -4,7 +4,18 @@
 
 **Kiroween 2026 — Category: Resurrection**
 
-*Status: pre-build draft (Nov 26, 2026). This README will be completed during the build with run instructions, architecture notes, and judge test steps.*
+*Status: foundation built (Dec 2, 2026). The first slice runs end-to-end: ANSI login/registration, the main menu, and the message boards (list, read, post) over the web terminal, with SQLite persistence. Party line, the door game, the SysOp agent loop, and the file area are specified and in build.*
+
+## Run it
+
+```bash
+npm install
+npm run build
+npm start          # http://localhost:3000 — terminal at /, WebSocket at /term
+```
+
+Register a handle inline (`NEW` at the login prompt), then press `M` for the
+message boards. Tests: `npm test`.
 
 ## What is this?
 
@@ -19,7 +30,7 @@ GhostLine BBS brings that world back on the modern web:
 - **The SysOp** — an autonomous agent that runs the board: nightly bulletins with generated ANSI art, new-caller onboarding, word-filter moderation, and door-game tournaments. It works fully offline with a deterministic rule engine; an LLM endpoint can be plugged in via environment variables.
 - **File area** — public-domain texts presented as lovingly preserved 90s "warez".
 
-## Tech stack (planned)
+## Tech stack
 
 - Node.js 24 + TypeScript, single-process server
 - WebSocket (`ws`) for the terminal and party line

@@ -1,0 +1,188 @@
+// Connection: one WebSocket, one caller (eventually). Owns the wire,
+// the auth flow, and the post-auth session. Never trusts the frame.
+import type { UserRow, Session } from '../types.js';
+import { appendLog } from '../data/sysopLog.js';
+import { emit } from '../events.js';
+import { decodeFrame, encodeClose, encodeOut } from './protocol.js';
+import { AuthFlow, loginGreeting, registerGreeting } from './auth.js';
+import { isHotkey } from './parser.js';
+import { getScreen } from './screens.js';
+import { routeHotkey, routeLine } from './router.js';
+import { C, banner, hr } from '../util/ansi.js';
+
+/** Minimal socket surface Connection needs (ws satisfies this). */
+export interface WireSocket {
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+}
+
+const MALFORMED_FRAME =
+  'That came through the line as noise. The wires only take clean words here.';
+
+export class Connection {
+  private auth: AuthFlow;
+  private session: Session | null = null;
+  private closed = false;
+
+  constructor(private readonly socket: WireSocket) {
+    this.auth = new AuthFlow({
+      write: (text) => this.write(text),
+      close: (reason) => this.close(reason),
+      onAuthenticated: (user, isNew) => this.onAuthenticated(user, isNew),
+    });
+    appendLog('CONNECT', 'A carrier was detected. Someone is dialing in.');
+  }
+
+  /** First render: the ANSI login screen (REQ-1.1). */
+  start(): void {
+    this.write(
+      [
+        banner('banner'),
+        hr(),
+        `${C.dim}You have reached GhostLine BBS. Node 1 of 1. Since 1993, ${C.reset}${C.bright}in one way or another${C.reset}${C.dim}.${C.reset}`,
+        '',
+        'The SysOp is in. He is always in.',
+        hr(),
+      ].join('\n'),
+    );
+    this.auth.start();
+  }
+
+  write(text: string): void {
+    if (this.closed) return;
+    try {
+      this.socket.send(encodeOut(text));
+    } catch {
+      // The socket is already gone; nothing to say and no one listening.
+    }
+  }
+
+  close(reason: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.write(`\n${reason}\n`);
+    if (this.session !== null) {
+      appendLog('LOGOFF', `${this.session.handle} logged off. The line cools.`);
+      emit('LOGOFF', { userId: this.session.userId, handle: this.session.handle });
+    }
+    try {
+      this.socket.send(encodeClose(reason));
+    } catch {
+      // Already gone.
+    }
+    this.socket.close(1000, 'Logoff');
+  }
+
+  /** A raw message from the socket. Must never throw. */
+  onMessage(raw: unknown): void {
+    try {
+      const decoded = decodeFrame(raw);
+      if (!decoded.ok) {
+        this.write(`\n${MALFORMED_FRAME}\n\n`);
+        return;
+      }
+      const frame = decoded.frame;
+      if (frame.mode === 'auth') {
+        // Reconnect re-auth arrives when the session registry exists.
+        this.write(
+          '\nThe reconnect handshake is not wired yet. Log in normally, please.\n',
+        );
+        this.auth.start();
+        return;
+      }
+      if (this.session === null) {
+        if (frame.mode === 'line') this.auth.handleLine(frame.text);
+        // Single keys mean nothing before authentication.
+        return;
+      }
+      if (frame.mode === 'key') {
+        this.dispatchKey(frame.key);
+        return;
+      }
+      this.dispatchLine(frame.text);
+    } catch {
+      // Belt and braces: the line must survive anything.
+      this.write(`\nThe line hisses. Something broke on my end. I'll look into it.\n`);
+    }
+  }
+
+  private dispatchKey(key: string): void {
+    const session = this.session;
+    if (session === null) return;
+    try {
+      if (isHotkey(key, session.screen)) {
+        routeHotkey(key, this.ctx());
+      }
+    } catch {
+      this.write(`\nThe line hisses. Something broke on my end. I'll look into it.\n`);
+    }
+  }
+
+  private dispatchLine(text: string): void {
+    const session = this.session;
+    if (session === null) return;
+    try {
+      routeLine(text, this.ctx());
+    } catch {
+      this.write(`\nThe line hisses. Something broke on my end. I'll look into it.\n`);
+    }
+  }
+
+  private onAuthenticated(user: UserRow, isNew: boolean): void {
+    this.session = {
+      userId: user.id,
+      handle: user.handle,
+      screen: 'menu',
+      connectedAt: Date.now(),
+      boards: {
+        boardId: null,
+        boardPage: 1,
+        postId: null,
+        replyPage: 1,
+        draft: null,
+      },
+    };
+    this.write(
+      [
+        '',
+        isNew ? registerGreeting(user.handle) : loginGreeting(user.handle),
+        '',
+      ].join('\n'),
+    );
+    this.renderScreen();
+  }
+
+  renderScreen(): void {
+    const session = this.session;
+    if (session === null) return;
+    const screen = getScreen(session.screen);
+    this.write(`\n${screen.render(session)}`);
+  }
+
+  private ctx() {
+    const conn = this;
+    return {
+      session: this.session as Session,
+      io: {
+        write: (text: string) => conn.write(text),
+        close: (reason: string) => conn.close(reason),
+      },
+      go(screenId: Session['screen']) {
+        const s = conn.session;
+        if (s === null) return;
+        s.screen = screenId;
+        conn.renderScreen();
+      },
+      refresh() {
+        conn.renderScreen();
+      },
+    };
+  }
+}
+
+/** Called by server.ts on socket open. */
+export function acceptConnection(socket: WireSocket): Connection {
+  const conn = new Connection(socket);
+  conn.start();
+  return conn;
+}

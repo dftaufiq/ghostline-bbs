@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GhostLine BBS — est. 1993, still on duty</title>
+  <link rel="stylesheet" href="/vendor/xterm.css" />
+  <style>
+    html, body {
+      margin: 0; height: 100%; background: #000004; color: #b4b4b4;
+      font-family: "IBM VGA", "IBM Plex Mono", "DejaVu Sans Mono", "Courier New", monospace;
+    }
+    #wrap {
+      display: flex; flex-direction: column; align-items: center;
+      height: 100%; padding: 8px 0; box-sizing: border-box;
+    }
+    #titlebar {
+      width: min(80ch, 96vw); text-align: center; color: #22cccc;
+      font-size: 13px; letter-spacing: 2px; padding-bottom: 6px; user-select: none;
+    }
+    #titlebar .dim { color: #6a6a6a; letter-spacing: 1px; }
+    #stage { flex: 1 1 auto; width: min(80ch, 96vw); min-height: 0; }
+    #stage .xterm { height: 100%; }
+    #stage .xterm .xterm-viewport { background: #000004 !important; }
+    #stage .xterm .terminal { height: 100%; }
+    noscript .plain {
+      white-space: pre; padding: 2rem; text-align: center; color: #b4b4b4;
+    }
+    #boot {
+      width: min(80ch, 96vw); text-align: center; color: #6a6a6a;
+      font-size: 12px; padding-top: 6px; user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="titlebar">
+      GHOSTLINE BBS <span class="dim">· node 1 of 1 · 33600 baud, allegedly · the SysOp is in</span>
+    </div>
+    <div id="stage"><div id="term"></div></div>
+    <div id="boot">The carrier hums beneath this line. Type like it's 1993.</div>
+  </div>
+  <noscript><div class="plain">
+The terminal never arrived. Your browser keeps JavaScript off,
+and the wires only carry what scripts can send.
+
+— The SysOp (deceased, still on duty)
+  </div></noscript>
+  <script src="/vendor/xterm.js"></script>
+  <script src="/term.js"></script>
+</body>
+</html>

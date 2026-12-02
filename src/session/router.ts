@@ -1,0 +1,92 @@
+// Router: maps parsed input and hotkeys to actions. Everything runs
+// inside the caller's connection guard, and this module additionally
+// converts handler failures to in-world errors (REQ-3.1, REQ-3.2).
+import type { ScreenCtx } from './screen.js';
+import { IN_WORLD_ERROR } from './screen.js';
+import { parseLine } from './parser.js';
+import { getScreen } from './screens.js';
+import { WING_DARK } from './menu.js';
+import { C, hr } from '../util/ansi.js';
+
+const BYE_SEQUENCE = [
+  'Logging you off. The modem sighs; so do I.',
+  'This line will remember you. Come back and wake it.',
+  '— The SysOp (deceased, still on duty)',
+].join('\n');
+
+function safe(fn: () => void, ctx: ScreenCtx): void {
+  try {
+    fn();
+  } catch {
+    ctx.io.write(`\n${IN_WORLD_ERROR}\n\n`);
+  }
+}
+
+/** Single-key hotkeys, honored on the main menu (REQ-3.1). */
+export function routeHotkey(key: string, ctx: ScreenCtx): void {
+  safe(() => {
+    switch (key.toUpperCase()) {
+      case 'M':
+        ctx.go('board-list');
+        return;
+      case 'C':
+      case 'D':
+      case 'F':
+        ctx.io.write(`\n${WING_DARK}\n\n`);
+        ctx.refresh();
+        return;
+      case 'L':
+        ctx.go('login-info');
+        return;
+      case 'G':
+        ctx.go('caller-log');
+        return;
+      case 'H':
+        showHelp(ctx);
+        return;
+      case 'B':
+        bye(ctx);
+        return;
+      default:
+        return;
+    }
+  }, ctx);
+}
+
+/** A full line of input on any screen (REQ-3.1, REQ-3.2). */
+export function routeLine(text: string, ctx: ScreenCtx): void {
+  safe(() => {
+    const result = parseLine(text, ctx.session.screen);
+    if (result.kind === 'empty') return;
+    if (result.kind === 'command') {
+      switch (result.name) {
+        case 'HELP':
+          showHelp(ctx);
+          return;
+        case 'MENU':
+          ctx.go('menu');
+          return;
+        case 'BYE':
+          bye(ctx);
+          return;
+        default:
+          break;
+      }
+    }
+    // Everything else belongs to the current screen.
+    const screen = getScreen(ctx.session.screen);
+    screen.onLine(text, ctx);
+  }, ctx);
+}
+
+function showHelp(ctx: ScreenCtx): void {
+  const screen = getScreen(ctx.session.screen);
+  const lines = screen.help();
+  ctx.io.write(`\n${hr()}${C.bright}HELP${C.reset}${hr()}\n${lines.join('\n')}\n\n`);
+  ctx.refresh();
+}
+
+function bye(ctx: ScreenCtx): void {
+  ctx.io.write(`\n${BYE_SEQUENCE}\n`);
+  ctx.io.close('Requested logoff.');
+}
