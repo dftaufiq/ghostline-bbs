@@ -134,7 +134,7 @@ test('the full caller cycle: register, boards, drop, resume, expiry, fresh login
 
     // The caller stays away: the grace window lapses, the line cools
     // (REQ-4.1), and a later visit is a fresh login, not a resume.
-    await new Promise((r) => setTimeout(r, 6_500));
+    await new Promise((r) => setTimeout(r, 7_000));
     const term3 = await Term.connect(server.port);
     await term3.waitFor(/Handle \(or NEW/);
     term3.line('judge_1');

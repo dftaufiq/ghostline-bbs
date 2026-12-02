@@ -79,8 +79,11 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   const wss = new WebSocketServer({ server: http, path: '/term' });
 
   const connections = new WeakMap<WebSocket, Connection>();
+  const liveSockets = new Set<WebSocket>();
 
   wss.on('connection', (socket: WebSocket) => {
+    liveSockets.add(socket);
+    socket.once('close', () => liveSockets.delete(socket));
     const conn = acceptConnection(socket, registry);
     connections.set(socket, conn);
     socket.on('message', (data) => {
@@ -125,7 +128,31 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
         port: bound,
         async stop(): Promise<void> {
           registry.stop();
+          // Any caller still on the line is asked to leave, then removed:
+          // shutdown must always complete, even mid-ceremony. The test
+          // harness (and the SysOp) cannot afford a board that won't close.
+          for (const socket of liveSockets) {
+            try {
+              socket.close(1001, 'The board is closing for the night.');
+            } catch {
+              /* already gone */
+            }
+          }
+          // A short, bounded courtesy wait; then the wire is cut regardless.
+          const deadline = Date.now() + 1_000;
+          while (liveSockets.size > 0 && Date.now() < deadline) {
+            await new Promise((res2) => setTimeout(res2, 25));
+          }
+          for (const socket of liveSockets) {
+            try {
+              socket.terminate();
+            } catch {
+              /* already gone */
+            }
+          }
           await new Promise<void>((res2, rej2) => wss.close((e) => (e ? rej2(e) : res2())));
+          // Nothing lingers: any HTTP keep-alive is torn down too.
+          http.closeAllConnections?.();
           await new Promise<void>((res2, rej2) => http.close((e) => (e ? rej2(e) : res2())));
         },
       });

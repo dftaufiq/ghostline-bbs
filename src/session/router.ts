@@ -1,12 +1,18 @@
 // Router: maps parsed input and hotkeys to actions. Everything runs
 // inside the caller's connection guard, and this module additionally
 // converts handler failures to in-world errors (REQ-3.1, REQ-3.2).
-import type { ScreenCtx } from './screen.js';
+// The screen table is injectable so the robustness property tests can
+// drive the dispatch with hostile, throwing mocks (task 14).
+import type { ScreenId } from '../types.js';
+import type { Screen, ScreenCtx } from './screen.js';
 import { IN_WORLD_ERROR } from './screen.js';
 import { parseLine } from './parser.js';
-import { getScreen } from './screens.js';
+import { SCREENS } from './screens.js';
 import { WING_DARK } from './menu.js';
 import { C, hr } from '../util/ansi.js';
+
+/** Every routable screen, keyed by id (injectable for tests). */
+export type ScreenMap = Record<ScreenId, Screen>;
 
 const BYE_SEQUENCE = [
   'Logging you off. The modem sighs; so do I.',
@@ -54,14 +60,18 @@ export function routeHotkey(key: string, ctx: ScreenCtx): void {
 }
 
 /** A full line of input on any screen (REQ-3.1, REQ-3.2). */
-export function routeLine(text: string, ctx: ScreenCtx): void {
+export function routeLine(
+  text: string,
+  ctx: ScreenCtx,
+  screens: ScreenMap = SCREENS,
+): void {
   safe(() => {
     const result = parseLine(text, ctx.session.screen);
     if (result.kind === 'empty') return;
     if (result.kind === 'command') {
       switch (result.name) {
         case 'HELP':
-          showHelp(ctx);
+          showHelp(ctx, screens);
           return;
         case 'MENU':
           ctx.go('menu');
@@ -74,13 +84,13 @@ export function routeLine(text: string, ctx: ScreenCtx): void {
       }
     }
     // Everything else belongs to the current screen.
-    const screen = getScreen(ctx.session.screen);
+    const screen = screens[ctx.session.screen];
     screen.onLine(text, ctx);
   }, ctx);
 }
 
-function showHelp(ctx: ScreenCtx): void {
-  const screen = getScreen(ctx.session.screen);
+function showHelp(ctx: ScreenCtx, screens: ScreenMap = SCREENS): void {
+  const screen = screens[ctx.session.screen];
   const lines = screen.help();
   ctx.io.write(`\n${hr()}${C.bright}HELP${C.reset}${hr()}\n${lines.join('\n')}\n\n`);
   ctx.refresh();

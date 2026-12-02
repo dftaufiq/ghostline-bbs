@@ -73,16 +73,40 @@ export class SessionRegistry {
     this.graceMs = opts.graceMs ?? graceFromEnv();
     this.now = opts.now ?? (() => Date.now());
     this.lifecycle = opts.lifecycle ?? null;
-    const sweepMs = opts.sweepMs ?? Math.max(250, Math.min(this.graceMs, 5_000));
+    const sweepMs =
+      opts.sweepMs ??
+      Math.max(250, Math.min(Math.ceil(this.graceMs / 4), 5_000));
     this.timer = setInterval(() => this.sweep(), sweepMs);
     this.timer.unref?.();
+  }
+
+  /**
+   * Retire a retained session past its grace window. Shared by the sweep
+   * and by `attach`, so expiry is enforced by the clock at lookup time —
+   * never only by the sweep's cadence (REQ-4.1).
+   */
+  private expire(key: string, entry: Entry): void {
+    this.entries.delete(key);
+    const { session } = entry;
+    appendLog(
+      'LOGOFF',
+      `${session.handle} did not come back inside the grace window. The line has cooled.`,
+    );
+    emit('USER_LEFT', { userId: session.userId, handle: session.handle });
+    emit('LOGOFF', { userId: session.userId, handle: session.handle });
+    try {
+      this.lifecycle?.onSessionEnd(session);
+    } catch {
+      // A cleanup hook's failure must never take the sweep down.
+    }
   }
 
   /**
    * Attach a freshly authenticated connection to a session for `user`.
    * If an unexpired session exists for the handle (still connected, or
    * inside the grace window), it is resumed and the old socket, if live,
-   * is closed. Otherwise a new session is created.
+   * is closed. An entry whose grace window has already passed is retired
+   * here and now — never handed back — so a later login is always fresh.
    */
   attach(
     conn: SessionSocket,
@@ -91,20 +115,24 @@ export class SessionRegistry {
     const key = user.handle.toLowerCase();
     const existing = this.entries.get(key);
     if (existing !== undefined) {
-      if (existing.conn !== null && existing.conn !== conn) {
-        try {
-          existing.conn.terminate(
-            'A newer call has claimed this handle. This line goes quiet.',
-          );
-        } catch {
-          // Already gone; nothing to take over.
+      if (existing.conn === null && existing.expiresAt <= this.now()) {
+        this.expire(key, existing);
+      } else {
+        if (existing.conn !== null && existing.conn !== conn) {
+          try {
+            existing.conn.terminate(
+              'A newer call has claimed this handle. This line goes quiet.',
+            );
+          } catch {
+            // Already gone; nothing to take over.
+          }
+          this.holders.delete(existing.conn);
         }
-        this.holders.delete(existing.conn);
+        existing.conn = conn;
+        existing.expiresAt = CONNECTED;
+        this.holders.set(conn, key);
+        return { session: existing.session, mode: 'resumed' };
       }
-      existing.conn = conn;
-      existing.expiresAt = CONNECTED;
-      this.holders.set(conn, key);
-      return { session: existing.session, mode: 'resumed' };
     }
     const session = freshSession(user, this.now());
     this.entries.set(key, { session, conn, expiresAt: CONNECTED });
@@ -148,19 +176,7 @@ export class SessionRegistry {
     for (const [key, entry] of this.entries) {
       if (entry.conn !== null) continue;
       if (entry.expiresAt > now) continue;
-      this.entries.delete(key);
-      const { session } = entry;
-      appendLog(
-        'LOGOFF',
-        `${session.handle} did not come back inside the grace window. The line has cooled.`,
-      );
-      emit('USER_LEFT', { userId: session.userId, handle: session.handle });
-      emit('LOGOFF', { userId: session.userId, handle: session.handle });
-      try {
-        this.lifecycle?.onSessionEnd(session);
-      } catch {
-        // A cleanup hook's failure must never take the sweep down.
-      }
+      this.expire(key, entry);
     }
   }
 
