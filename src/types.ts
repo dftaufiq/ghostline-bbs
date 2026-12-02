@@ -56,16 +56,27 @@ export interface Session {
   handle: string;
   screen: ScreenId;
   connectedAt: number;
-  /** Module context; fields owned by later modules. */
-  boards: BoardContext;
+  /** Module context: state owned by the feature modules. */
+  moduleContext: ModuleContext;
 }
 
-export interface BoardContext {
+/**
+ * Everything the feature modules hang off a session: the board the caller
+ * is reading, party-line presence, and any in-progress door run.
+ * Fields are set by their owning modules; the session module only
+ * carries the type (terminal-session task 10).
+ */
+export interface ModuleContext {
+  /** Current board (message boards module). */
   boardId: number | null;
   boardPage: number;
   postId: number | null;
   replyPage: number;
   draft: Draft | null;
+  /** Party-line presence (chat module). */
+  partyLine: boolean;
+  /** In-progress door run, if any (door module). */
+  doorRunId: string | null;
 }
 
 export interface Draft {
@@ -121,4 +132,15 @@ export interface Events {
   LOGOFF: { userId: number; handle: string };
   POST_CREATED: { userId: number; boardId: number; postId: number };
   REPLY_CREATED: { userId: number; boardId: number; postId: number; replyId: number };
+  RESUME: { userId: number; handle: string };
+}
+
+/**
+ * Lifecycle hook for modules that need to clean up when a retained
+ * session finally expires (party line removes the caller from the
+ * channel, the door game closes the run). Interface only for now —
+ * the party line arrives in its own spec (terminal-session task 11).
+ */
+export interface SessionLifecycle {
+  onSessionEnd(session: Session): void;
 }

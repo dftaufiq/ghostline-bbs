@@ -1,13 +1,16 @@
 // Connection: one WebSocket, one caller (eventually). Owns the wire,
 // the auth flow, and the post-auth session. Never trusts the frame.
-import type { UserRow, Session } from '../types.js';
+import type { Session, UserRow } from '../types.js';
 import { appendLog } from '../data/sysopLog.js';
 import { emit } from '../events.js';
+import { getDb } from '../data/db.js';
+import { verifyLogin } from '../data/users.js';
 import { decodeFrame, encodeClose, encodeOut } from './protocol.js';
-import { AuthFlow, loginGreeting, registerGreeting } from './auth.js';
+import { AuthFlow, loginGreeting, registerGreeting, resumeGreeting } from './auth.js';
 import { isHotkey } from './parser.js';
 import { getScreen } from './screens.js';
 import { routeHotkey, routeLine } from './router.js';
+import type { SessionRegistry } from './registry.js';
 import { C, banner, hr } from '../util/ansi.js';
 
 /** Minimal socket surface Connection needs (ws satisfies this). */
@@ -19,12 +22,18 @@ export interface WireSocket {
 const MALFORMED_FRAME =
   'That came through the line as noise. The wires only take clean words here.';
 
-export class Connection {
+const WRONG_LOGIN =
+  'The password does not match the handle. Happens to the best of us, living or otherwise.';
+
+export class Connection implements SessionRegistrySessionSocket {
   private auth: AuthFlow;
   private session: Session | null = null;
   private closed = false;
 
-  constructor(private readonly socket: WireSocket) {
+  constructor(
+    private readonly socket: WireSocket,
+    private readonly registry: SessionRegistry,
+  ) {
     this.auth = new AuthFlow({
       write: (text) => this.write(text),
       close: (reason) => this.close(reason),
@@ -32,6 +41,51 @@ export class Connection {
     });
     appendLog('CONNECT', 'A carrier was detected. Someone is dialing in.');
   }
+
+  // SessionRegistry.SessionSocket surface ---------------------------------
+
+  write(text: string): void {
+    if (this.closed) return;
+    try {
+      this.socket.send(encodeOut(text));
+    } catch {
+      // The socket is already gone; nothing to say and no one listening.
+    }
+  }
+
+  /** Force the wire closed (registry takeover). No logoff ceremony. */
+  terminate(reason: string): void {
+    this.closed = true;
+    try {
+      this.socket.send(encodeClose(reason));
+    } catch {
+      // Already gone.
+    }
+    try {
+      this.socket.close(1000, 'Handle taken over');
+    } catch {
+      // Already gone.
+    }
+  }
+
+  /** Graceful close with an in-world farewell. */
+  close(reason: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.write(`\n${reason}\n`);
+    try {
+      this.socket.send(encodeClose(reason));
+    } catch {
+      // Already gone.
+    }
+    try {
+      this.socket.close(1000, 'Logoff');
+    } catch {
+      // Already gone.
+    }
+  }
+
+  // -----------------------------------------------------------------------
 
   /** First render: the ANSI login screen (REQ-1.1). */
   start(): void {
@@ -48,29 +102,10 @@ export class Connection {
     this.auth.start();
   }
 
-  write(text: string): void {
-    if (this.closed) return;
-    try {
-      this.socket.send(encodeOut(text));
-    } catch {
-      // The socket is already gone; nothing to say and no one listening.
-    }
-  }
-
-  close(reason: string): void {
-    if (this.closed) return;
+  /** The wire dropped. Hand the session to the grace window (REQ-4.1). */
+  onSocketClosed(): void {
     this.closed = true;
-    this.write(`\n${reason}\n`);
-    if (this.session !== null) {
-      appendLog('LOGOFF', `${this.session.handle} logged off. The line cools.`);
-      emit('LOGOFF', { userId: this.session.userId, handle: this.session.handle });
-    }
-    try {
-      this.socket.send(encodeClose(reason));
-    } catch {
-      // Already gone.
-    }
-    this.socket.close(1000, 'Logoff');
+    this.registry.detach(this);
   }
 
   /** A raw message from the socket. Must never throw. */
@@ -83,11 +118,7 @@ export class Connection {
       }
       const frame = decoded.frame;
       if (frame.mode === 'auth') {
-        // Reconnect re-auth arrives when the session registry exists.
-        this.write(
-          '\nThe reconnect handshake is not wired yet. Log in normally, please.\n',
-        );
-        this.auth.start();
+        this.onReauth(frame.handle, frame.password);
         return;
       }
       if (this.session === null) {
@@ -104,6 +135,61 @@ export class Connection {
       // Belt and braces: the line must survive anything.
       this.write(`\nThe line hisses. Something broke on my end. I'll look into it.\n`);
     }
+  }
+
+  /** Reconnect re-auth (REQ-4.1): credentials first, then resume. */
+  private onReauth(handle: string, password: string): void {
+    const user = verifyLogin(getDb(), handle, password);
+    if (user === null) {
+      this.write(`\n${WRONG_LOGIN}\n`);
+      this.auth.start();
+      return;
+    }
+    const pending = this.registry.pendingFor(user.handle);
+    if (pending === null) {
+      // Nothing to resume; a clean login will do.
+      appendLog('LOGIN', `${user.handle} came back to the board. The line held.`);
+      emit('LOGIN', { userId: user.id, handle: user.handle });
+      this.onAuthenticated(user, false);
+      return;
+    }
+    const { session } = this.registry.attach(this, user);
+    this.session = session;
+    appendLog('RESUME', `${session.handle} found their way back before the line cooled. Session resumed.`);
+    emit('RESUME', { userId: session.userId, handle: session.handle });
+    this.write(`\n${resumeGreeting(session.handle)}\n`);
+    this.renderScreen();
+  }
+
+  private onAuthenticated(user: UserRow, isNew: boolean): void {
+    const pending = this.registry.pendingFor(user.handle);
+    if (pending !== null && !isNew) {
+      // A retained session exists for this handle: resume, not replace.
+      const { session } = this.registry.attach(this, user);
+      this.session = session;
+      appendLog('RESUME', `${session.handle} returned inside the grace window. The seat was still warm.`);
+      emit('RESUME', { userId: session.userId, handle: session.handle });
+      this.write(`\n${resumeGreeting(session.handle)}\n`);
+      this.renderScreen();
+      return;
+    }
+    const { session, mode } = this.registry.attach(this, user);
+    this.session = session;
+    if (mode === 'fresh') {
+      this.write(
+        ['', isNew ? registerGreeting(user.handle) : loginGreeting(user.handle), ''].join(
+          '\n',
+        ),
+      );
+    }
+    this.renderScreen();
+  }
+
+  renderScreen(): void {
+    const session = this.session;
+    if (session === null) return;
+    const screen = getScreen(session.screen);
+    this.write(`\n${screen.render(session)}`);
   }
 
   private dispatchKey(key: string): void {
@@ -128,37 +214,6 @@ export class Connection {
     }
   }
 
-  private onAuthenticated(user: UserRow, isNew: boolean): void {
-    this.session = {
-      userId: user.id,
-      handle: user.handle,
-      screen: 'menu',
-      connectedAt: Date.now(),
-      boards: {
-        boardId: null,
-        boardPage: 1,
-        postId: null,
-        replyPage: 1,
-        draft: null,
-      },
-    };
-    this.write(
-      [
-        '',
-        isNew ? registerGreeting(user.handle) : loginGreeting(user.handle),
-        '',
-      ].join('\n'),
-    );
-    this.renderScreen();
-  }
-
-  renderScreen(): void {
-    const session = this.session;
-    if (session === null) return;
-    const screen = getScreen(session.screen);
-    this.write(`\n${screen.render(session)}`);
-  }
-
   private ctx() {
     const conn = this;
     return {
@@ -180,9 +235,15 @@ export class Connection {
   }
 }
 
+/** Local alias so the implements-clause reads the registry's socket type. */
+type SessionRegistrySessionSocket = import('./registry.js').SessionSocket;
+
 /** Called by server.ts on socket open. */
-export function acceptConnection(socket: WireSocket): Connection {
-  const conn = new Connection(socket);
+export function acceptConnection(
+  socket: WireSocket,
+  registry: SessionRegistry,
+): Connection {
+  const conn = new Connection(socket, registry);
   conn.start();
   return conn;
 }

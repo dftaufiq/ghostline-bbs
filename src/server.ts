@@ -1,15 +1,18 @@
 // GhostLine BBS bootstrap: one process, one port. HTTP serves the static
 // front-end; the WebSocket carries the terminal. The DB opens and seeds
-// itself on first boot.
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+// itself on first boot. `startServer` is exported so the integration
+// test can raise the real thing on an ephemeral port.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { pathToFileURL } from 'node:url';
+import { WebSocketServer, type WebSocket, type WebSocketServer as WsServer } from 'ws';
 import { getDb } from './data/db.js';
 import { appendLog } from './data/sysopLog.js';
 import { acceptConnection, type Connection } from './session/connection.js';
+import { SessionRegistry } from './session/registry.js';
+import type { Session, SessionLifecycle } from './types.js';
 
-const PORT = Number(process.env.PORT ?? 3000);
 const PUBLIC_DIR = 'public';
 
 const MIME: Record<string, string> = {
@@ -37,9 +40,32 @@ function serveStatic(req: IncomingMessage, res: ServerResponse): void {
   res.end(readFileSync(file));
 }
 
-function main(): void {
+/** Party-line / door cleanup when a retained session expires. */
+const lifecycle: SessionLifecycle = {
+  onSessionEnd(_session: Session): void {
+    // The party line (module 3) and door game (module 4) plug in here.
+  },
+};
+
+export interface RunningServer {
+  http: Server;
+  wss: WsServer;
+  registry: SessionRegistry;
+  port: number;
+  stop(): Promise<void>;
+}
+
+export interface ServerOptions {
+  port?: number;
+  registry?: SessionRegistry;
+}
+
+/** Boot the whole board: storage, HTTP, WebSocket, session registry. */
+export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   // Open (and seed) storage before we accept a single caller.
   getDb();
+
+  const registry = opts.registry ?? new SessionRegistry({ lifecycle });
 
   const http = createServer((req, res) => {
     try {
@@ -55,7 +81,7 @@ function main(): void {
   const connections = new WeakMap<WebSocket, Connection>();
 
   wss.on('connection', (socket: WebSocket) => {
-    const conn = acceptConnection(socket);
+    const conn = acceptConnection(socket, registry);
     connections.set(socket, conn);
     socket.on('message', (data) => {
       // ws hands us Buffer/ArrayBuffer; stringify safely, never trust it.
@@ -69,6 +95,10 @@ function main(): void {
               : Buffer.from(data).toString('utf8');
       conn.onMessage(raw);
     });
+    socket.on('close', () => {
+      // The wire dropped; the session enters its grace window (REQ-4.1).
+      conn.onSocketClosed();
+    });
     socket.on('error', () => {
       // Socket-level failures end the line quietly; the connection object
       // has already logged what it could.
@@ -80,10 +110,35 @@ function main(): void {
     });
   });
 
-  http.listen(PORT, () => {
-    appendLog('SYSTEM', `GhostLine BBS raised the carrier on port ${PORT}.`);
-    console.log(`GhostLine BBS listening on http://localhost:${PORT}`);
+  return new Promise((resolve, reject) => {
+    const port = opts.port ?? Number(process.env.PORT ?? 3000);
+    http.once('error', reject);
+    http.listen(port, () => {
+      const address = http.address();
+      const bound = typeof address === 'object' && address !== null ? address.port : port;
+      appendLog('SYSTEM', `GhostLine BBS raised the carrier on port ${bound}.`);
+      console.log(`GhostLine BBS listening on http://localhost:${bound}`);
+      resolve({
+        http,
+        wss,
+        registry,
+        port: bound,
+        async stop(): Promise<void> {
+          registry.stop();
+          await new Promise<void>((res2, rej2) => wss.close((e) => (e ? rej2(e) : res2())));
+          await new Promise<void>((res2, rej2) => http.close((e) => (e ? rej2(e) : res2())));
+        },
+      });
+    });
   });
 }
 
-main();
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (invokedDirectly) {
+  void startServer().catch((err: unknown) => {
+    console.error('The board could not raise its carrier:', err);
+    process.exit(1);
+  });
+}

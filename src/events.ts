@@ -13,6 +13,7 @@ const handlers: HandlerMap = {
   LOGOFF: new Set(),
   POST_CREATED: new Set(),
   REPLY_CREATED: new Set(),
+  RESUME: new Set(),
 };
 
 export function on<K extends keyof Events>(kind: K, fn: Handler<K>): void {

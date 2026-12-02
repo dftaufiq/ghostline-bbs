@@ -11,11 +11,11 @@ import * as svc from './service.js';
 const AT_END = "That's the end of the line. Literally.";
 
 function clearBoardCtx(session: Session): void {
-  session.boards.boardId = null;
-  session.boards.postId = null;
-  session.boards.boardPage = 1;
-  session.boards.replyPage = 1;
-  session.boards.draft = null;
+  session.moduleContext.boardId = null;
+  session.moduleContext.postId = null;
+  session.moduleContext.boardPage = 1;
+  session.moduleContext.replyPage = 1;
+  session.moduleContext.draft = null;
 }
 
 function boardBanner(): string {
@@ -68,8 +68,8 @@ export const boardListScreen: Screen = {
       ctx.refresh();
       return;
     }
-    ctx.session.boards.boardId = chosen.id;
-    ctx.session.boards.boardPage = 1;
+    ctx.session.moduleContext.boardId = chosen.id;
+    ctx.session.moduleContext.boardPage = 1;
     ctx.go('board-index');
   },
 };
@@ -79,7 +79,7 @@ export const boardListScreen: Screen = {
 export const boardIndexScreen: Screen = {
   id: 'board-index',
   render(session) {
-    const id = session.boards.boardId;
+    const id = session.moduleContext.boardId;
     if (id === null) {
       return 'No board selected. Type Q to go back to the list.\n';
     }
@@ -88,7 +88,7 @@ export const boardIndexScreen: Screen = {
     if (board === undefined) {
       return 'That board slipped its mooring. Type Q to go back.\n';
     }
-    const page = svc.listPosts(id, session.boards.boardPage);
+    const page = svc.listPosts(id, session.moduleContext.boardPage);
     const lines: string[] = [boardBanner(), hr(), `${C.bright}${board.name}${C.reset} — ${board.description}`, hr()];
     if (page.items.length === 0) {
       lines.push('No messages yet. The board is holding its breath.', '');
@@ -114,7 +114,7 @@ export const boardIndexScreen: Screen = {
   },
   onLine(input, ctx) {
     const session = ctx.session;
-    const id = session.boards.boardId;
+    const id = session.moduleContext.boardId;
     if (id === null) {
       ctx.go('board-list');
       return;
@@ -130,23 +130,23 @@ export const boardIndexScreen: Screen = {
       return;
     }
     if (word === 'POST') {
-      session.boards.draft = { subject: '', bodyLines: [], stage: 'subject' };
+      session.moduleContext.draft = { subject: '', bodyLines: [], stage: 'subject' };
       ctx.go('compose-post');
       return;
     }
     if (word === 'N' || word === 'NEXT') {
-      session.boards.boardPage += 1;
+      session.moduleContext.boardPage += 1;
       ctx.refresh();
       return;
     }
     if (word === 'P' || word === 'PREV') {
-      session.boards.boardPage = Math.max(1, session.boards.boardPage - 1);
+      session.moduleContext.boardPage = Math.max(1, session.moduleContext.boardPage - 1);
       ctx.refresh();
       return;
     }
     const n = parseInt(raw, 10);
     if (Number.isInteger(n) && n >= 1) {
-      const page = svc.listPosts(id, session.boards.boardPage);
+      const page = svc.listPosts(id, session.moduleContext.boardPage);
       const index = (page.page - 1) * 10 + n - 1;
       const chosen = page.items[index];
       if (chosen === undefined) {
@@ -154,8 +154,8 @@ export const boardIndexScreen: Screen = {
         ctx.refresh();
         return;
       }
-      session.boards.postId = chosen.id;
-      session.boards.replyPage = 1;
+      session.moduleContext.postId = chosen.id;
+      session.moduleContext.replyPage = 1;
       ctx.go('thread-view');
       return;
     }
@@ -169,9 +169,9 @@ export const boardIndexScreen: Screen = {
 export const threadViewScreen: Screen = {
   id: 'thread-view',
   render(session) {
-    const pid = session.boards.postId;
+    const pid = session.moduleContext.postId;
     if (pid === null) return '';
-    const view = svc.readThread(pid, session.boards.replyPage);
+    const view = svc.readThread(pid, session.moduleContext.replyPage);
     if (view === null) return 'That message has dissolved. Happens, this board.\n';
     const lines: string[] = [
       hr('='),
@@ -209,21 +209,21 @@ export const threadViewScreen: Screen = {
       return;
     }
     if (word === 'R' || word === 'REPLY') {
-      if (session.boards.postId === null) {
+      if (session.moduleContext.postId === null) {
         ctx.go('board-index');
         return;
       }
-      session.boards.draft = { subject: '', bodyLines: [], stage: 'body' };
+      session.moduleContext.draft = { subject: '', bodyLines: [], stage: 'body' };
       ctx.go('compose-reply');
       return;
     }
     if (word === 'N' || word === 'NEXT') {
-      session.boards.replyPage += 1;
+      session.moduleContext.replyPage += 1;
       ctx.refresh();
       return;
     }
     if (word === 'P' || word === 'PREV') {
-      session.boards.replyPage = Math.max(1, session.boards.replyPage - 1);
+      session.moduleContext.replyPage = Math.max(1, session.moduleContext.replyPage - 1);
       ctx.refresh();
       return;
     }
@@ -255,7 +255,7 @@ function renderDraft(subject: string, bodyLines: string[]): string[] {
 export const composePostScreen: Screen = {
   id: 'compose-post',
   render(session) {
-    const draft = session.boards.draft;
+    const draft = session.moduleContext.draft;
     if (draft === null) return '';
     if (draft.stage === 'subject') {
       return [
@@ -273,7 +273,7 @@ export const composePostScreen: Screen = {
   },
   onLine(input, ctx) {
     const session = ctx.session;
-    const draft = session.boards.draft;
+    const draft = session.moduleContext.draft;
     const line = normalizeLine(input);
     const word = line.toUpperCase();
     if (draft === null) {
@@ -281,7 +281,7 @@ export const composePostScreen: Screen = {
       return;
     }
     if (word === 'ABORT') {
-      session.boards.draft = null;
+      session.moduleContext.draft = null;
       ctx.io.write('\nDraft burned. The chalk dust settles.\n\n');
       ctx.go('board-index');
       return;
@@ -321,7 +321,7 @@ export const composePostScreen: Screen = {
     }
     // confirm stage
     if (word === 'Y' || word === 'SEND' || word === 'YES') {
-      const boardId = session.boards.boardId;
+      const boardId = session.moduleContext.boardId;
       if (boardId === null) {
         ctx.go('board-list');
         return;
@@ -333,8 +333,8 @@ export const composePostScreen: Screen = {
         draft.bodyLines.join('\n'),
       );
       if (result.ok) {
-        session.boards.draft = null;
-        session.boards.boardPage = 1;
+        session.moduleContext.draft = null;
+        session.moduleContext.boardPage = 1;
         ctx.io.write('\nThe chalk took the writing. Your message is on the board.\n\n');
         ctx.go('board-index');
       } else {
@@ -360,7 +360,7 @@ export const composePostScreen: Screen = {
 export const composeReplyScreen: Screen = {
   id: 'compose-reply',
   render(session) {
-    const draft = session.boards.draft;
+    const draft = session.moduleContext.draft;
     if (draft === null) return '';
     if (draft.stage === 'body') {
       return ['A reply takes shape.', BODY_HINT, ''].join('\n') + '\n';
@@ -372,7 +372,7 @@ export const composeReplyScreen: Screen = {
   },
   onLine(input, ctx) {
     const session = ctx.session;
-    const draft = session.boards.draft;
+    const draft = session.moduleContext.draft;
     const line = normalizeLine(input);
     const word = line.toUpperCase();
     if (draft === null) {
@@ -380,7 +380,7 @@ export const composeReplyScreen: Screen = {
       return;
     }
     if (word === 'ABORT') {
-      session.boards.draft = null;
+      session.moduleContext.draft = null;
       ctx.io.write('\nReply burned. The thread continues without you.\n\n');
       ctx.go('thread-view');
       return;
@@ -407,14 +407,14 @@ export const composeReplyScreen: Screen = {
       return;
     }
     if (word === 'Y' || word === 'SEND' || word === 'YES') {
-      const pid = session.boards.postId;
+      const pid = session.moduleContext.postId;
       if (pid === null) {
         ctx.go('board-index');
         return;
       }
       const result = svc.createReply(session.userId, pid, draft.bodyLines.join('\n'));
       if (result.ok) {
-        session.boards.draft = null;
+        session.moduleContext.draft = null;
         ctx.io.write('\nThe thread grew a branch. Your reply is filed.\n\n');
         ctx.go('thread-view');
       } else {

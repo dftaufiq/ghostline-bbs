@@ -169,3 +169,10 @@ export function registerGreeting(handle: string): string {
     SIGNOFF,
   ].join('\n');
 }
+
+export function resumeGreeting(handle: string): string {
+  return [
+    `The line steadies again. Welcome back, ${C.bright}${handle}${C.reset} — right where you left off.`,
+    'The board kept your place. Nothing was disturbed. Much.',
+  ].join('\n');
+}
