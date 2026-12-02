@@ -175,7 +175,7 @@ export const threadViewScreen: Screen = {
     if (view === null) return 'That message has dissolved. Happens, this board.\n';
     const lines: string[] = [
       hr('='),
-      `${C.bright}${stripAnsi(view.post.subject)}${C.reset}`,
+      `${C.bright}${stripAnsi(view.post.subject).slice(0, 78)}${C.reset}`,
       `By ${view.post.author ?? '(former caller)'} on ${fmtBbsDate(view.post.created_utc)} in ${view.boardName}`,
       hr('='),
       ...sanitizeBody(view.post.body),
