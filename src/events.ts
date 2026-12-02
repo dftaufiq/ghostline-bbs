@@ -14,6 +14,9 @@ const handlers: HandlerMap = {
   POST_CREATED: new Set(),
   REPLY_CREATED: new Set(),
   RESUME: new Set(),
+  CHAT_JOINED: new Set(),
+  CHAT_LEFT: new Set(),
+  PAGE_SYSOP: new Set(),
 };
 
 export function on<K extends keyof Events>(kind: K, fn: Handler<K>): void {

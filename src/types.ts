@@ -133,6 +133,9 @@ export interface Events {
   POST_CREATED: { userId: number; boardId: number; postId: number };
   REPLY_CREATED: { userId: number; boardId: number; postId: number; replyId: number };
   RESUME: { userId: number; handle: string };
+  CHAT_JOINED: { handle: string };
+  CHAT_LEFT: { handle: string; reason: string };
+  PAGE_SYSOP: { handle: string; message: string };
 }
 
 /**
