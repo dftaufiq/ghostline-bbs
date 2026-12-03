@@ -18,6 +18,7 @@ const SCREEN_IDS: ScreenId[] = [
   'thread-view',
   'compose-post',
   'compose-reply',
+  'chat',
 ];
 
 const arbitraryScreen = fc.constantFrom<ScreenId>(...SCREEN_IDS);

@@ -11,7 +11,8 @@ import { getDb } from './data/db.js';
 import { appendLog } from './data/sysopLog.js';
 import { acceptConnection, type Connection } from './session/connection.js';
 import { SessionRegistry } from './session/registry.js';
-import type { Session, SessionLifecycle } from './types.js';
+import { partyLineLifecycle } from './chat/lifecycle.js';
+import type { SessionLifecycle } from './types.js';
 
 const PUBLIC_DIR = 'public';
 
@@ -40,12 +41,8 @@ function serveStatic(req: IncomingMessage, res: ServerResponse): void {
   res.end(readFileSync(file));
 }
 
-/** Party-line / door cleanup when a retained session expires. */
-const lifecycle: SessionLifecycle = {
-  onSessionEnd(_session: Session): void {
-    // The party line (module 3) and door game (module 4) plug in here.
-  },
-};
+/** Party-line cleanup when a retained session expires; the door game (module 4) plugs in here too. */
+const lifecycle: SessionLifecycle = partyLineLifecycle;
 
 export interface RunningServer {
   http: Server;
@@ -103,8 +100,13 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
       conn.onSocketClosed();
     });
     socket.on('error', () => {
-      // Socket-level failures end the line quietly; the connection object
-      // has already logged what it could.
+      // Socket-level failures end the line quietly. Presence is cleaned
+      // and announced as if the caller had said goodbye (REQ-5.1).
+      try {
+        conn.onSocketError();
+      } catch {
+        /* cleanup must not throw into the socket */
+      }
       try {
         socket.close();
       } catch {

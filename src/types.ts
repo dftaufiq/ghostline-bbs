@@ -8,7 +8,8 @@ export type ScreenId =
   | 'board-index'
   | 'thread-view'
   | 'compose-post'
-  | 'compose-reply';
+  | 'compose-reply'
+  | 'chat';
 
 /** Result of the pure command parser. */
 export type ParseResult =

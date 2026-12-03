@@ -11,6 +11,8 @@ import {
   threadViewScreen,
 } from '../boards/screens.js';
 
+import { chatScreen } from '../chat/chatScreen.js';
+
 export const SCREENS: Record<ScreenId, Screen> = {
   menu: menuScreen,
   'login-info': loginInfoScreen,
@@ -20,6 +22,7 @@ export const SCREENS: Record<ScreenId, Screen> = {
   'thread-view': threadViewScreen,
   'compose-post': composePostScreen,
   'compose-reply': composeReplyScreen,
+  chat: chatScreen,
 };
 
 export function getScreen(id: ScreenId): Screen {

@@ -48,6 +48,8 @@ export const menuScreen: Screen = {
         ctx.go('board-list');
         return;
       case 'CHAT':
+        ctx.go('chat');
+        return;
       case 'DOOR':
       case 'FILES':
         ctx.io.write(`\n${WING_DARK}\n\n`);
