@@ -55,7 +55,11 @@ export class PartyLine {
 
   /** A line of chat from one caller, delivered to everyone on the line. */
   broadcast(fromHandle: Handle, text: string): void {
-    const line = `${fromHandle} ${text}`;
+    this.broadcastLine(`${fromHandle} ${text}`);
+  }
+
+  /** Deliver one fully composed line (emotes) to everyone on the line. */
+  broadcastLine(line: string): void {
     for (const entry of this.entries.values()) {
       try {
         entry.pusher.push(line);

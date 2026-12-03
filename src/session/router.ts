@@ -9,6 +9,7 @@ import { IN_WORLD_ERROR } from './screen.js';
 import { parseLine } from './parser.js';
 import { SCREENS } from './screens.js';
 import { WING_DARK } from './menu.js';
+import { leave } from '../chat/membership.js';
 import { C, hr } from '../util/ansi.js';
 
 /** Every routable screen, keyed by id (injectable for tests). */
@@ -36,6 +37,8 @@ export function routeHotkey(key: string, ctx: ScreenCtx): void {
         ctx.go('board-list');
         return;
       case 'C':
+        ctx.go('chat');
+        return;
       case 'D':
       case 'F':
         ctx.io.write(`\n${WING_DARK}\n\n`);
@@ -66,6 +69,16 @@ export function routeLine(
   screens: ScreenMap = SCREENS,
 ): void {
   safe(() => {
+    if (ctx.session.screen === 'chat') {
+      // On the line, words are talk. Only a bare BYE is a command here;
+      // ChatScreen owns Q and the slash commands.
+      if (text.trim().toUpperCase() === 'BYE') {
+        bye(ctx);
+        return;
+      }
+      screens[ctx.session.screen].onLine(text, ctx);
+      return;
+    }
     const result = parseLine(text, ctx.session.screen);
     if (result.kind === 'empty') return;
     if (result.kind === 'command') {
@@ -97,6 +110,7 @@ function showHelp(ctx: ScreenCtx, screens: ScreenMap = SCREENS): void {
 }
 
 function bye(ctx: ScreenCtx): void {
+  leave(ctx.session, 'bye', { pusher: ctx.io.pusher });
   ctx.io.write(`\n${BYE_SEQUENCE}\n`);
   ctx.io.close('Requested logoff.');
 }

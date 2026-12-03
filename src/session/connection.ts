@@ -12,6 +12,9 @@ import { getScreen } from './screens.js';
 import { routeHotkey, routeLine } from './router.js';
 import type { SessionRegistry } from './registry.js';
 import { C, banner, hr } from '../util/ansi.js';
+import { leave } from '../chat/membership.js';
+import { makeChatPusher } from '../chat/chatScreen.js';
+import type { ChatPusher } from '../chat/types.js';
 
 /** Minimal socket surface Connection needs (ws satisfies this). */
 export interface WireSocket {
@@ -29,6 +32,11 @@ export class Connection implements SessionRegistrySessionSocket {
   private auth: AuthFlow;
   private session: Session | null = null;
   private closed = false;
+  /** How the party line reaches this wire; also its subscriber identity. */
+  private readonly chatPusher: ChatPusher = makeChatPusher(
+    (text) => this.write(text),
+    () => this.session?.screen ?? null,
+  );
 
   constructor(
     private readonly socket: WireSocket,
@@ -72,6 +80,7 @@ export class Connection implements SessionRegistrySessionSocket {
   close(reason: string): void {
     if (this.closed) return;
     this.closed = true;
+    this.leaveLine('bye');
     this.write(`\n${reason}\n`);
     try {
       this.socket.send(encodeClose(reason));
@@ -105,7 +114,19 @@ export class Connection implements SessionRegistrySessionSocket {
   /** The wire dropped. Hand the session to the grace window (REQ-4.1). */
   onSocketClosed(): void {
     this.closed = true;
+    this.leaveLine('lost carrier');
     this.registry.detach(this);
+  }
+
+  /** The socket errored: same cleanup as hanging up (REQ-5.1). */
+  onSocketError(): void {
+    this.leaveLine('socket error');
+  }
+
+  /** One exit from the party line, whatever the cause. Never throws. */
+  private leaveLine(reason: 'bye' | 'lost carrier' | 'socket error'): void {
+    if (this.session === null) return;
+    leave(this.session, reason, { pusher: this.chatPusher });
   }
 
   /** A raw message from the socket. Must never throw. */
@@ -190,6 +211,11 @@ export class Connection implements SessionRegistrySessionSocket {
     if (session === null) return;
     const screen = getScreen(session.screen);
     this.write(`\n${screen.render(session)}`);
+    try {
+      screen.onEnter?.(this.ctx());
+    } catch {
+      this.write(`\nThe line hisses. Something broke on my end. I'll look into it.\n`);
+    }
   }
 
   private dispatchKey(key: string): void {
@@ -221,6 +247,7 @@ export class Connection implements SessionRegistrySessionSocket {
       io: {
         write: (text: string) => conn.write(text),
         close: (reason: string) => conn.close(reason),
+        pusher: conn.chatPusher,
       },
       go(screenId: Session['screen']) {
         const s = conn.session;

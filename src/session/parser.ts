@@ -14,6 +14,8 @@ const SCREEN_COMMANDS: Record<ScreenId, Set<string>> = {
   'thread-view': new Set(['BOARDS', 'Q', 'QUIT', 'REPLY', 'R', 'NEXT', 'N', 'PREV', 'P']),
   'compose-post': new Set(['ABORT', 'SEND']),
   'compose-reply': new Set(['ABORT', 'SEND']),
+  // Chat lines are talk, not commands; the router hands them to ChatScreen.
+  chat: new Set(['Q']),
 };
 
 function commandsFor(screenId: ScreenId): Set<string> {
