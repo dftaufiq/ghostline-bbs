@@ -1,10 +1,12 @@
-// Small informational screens: login info (L) and the caller log (G).
+// Small informational screens: login info (L) and the SysOp log (G, or LOG).
 import { C, hr } from '../util/ansi.js';
 import { recentLog } from '../data/sysopLog.js';
 import { getDb } from '../data/db.js';
 import { countPostsForUser } from '../data/boards.js';
-import { fmtBbsDate, fmtBbsTime } from '../util/render.js';
+import { fmtBbsDate } from '../util/render.js';
 import type { Screen, ScreenCtx } from './screen.js';
+import { IN_WORLD_ERROR } from './screen.js';
+import { LOG_VIEW_LIMIT, renderLogView } from '../sysop/logView.js';
 import { parseLine } from './parser.js';
 import type { Session } from '../types.js';
 
@@ -43,25 +45,15 @@ export const loginInfoScreen: Screen = {
   },
 };
 
+/** The SysOp log: last 50 entries from SQLite, newest last (sysop-agent REQ-7.1). */
 export const callerLogScreen: Screen = {
   id: 'caller-log',
   render() {
-    const lines = recentLog(8);
-    const body =
-      lines.length === 0
-        ? ['The logbook is blank. Even I find that unsettling.']
-        : lines.map(
-            (l) =>
-              `${C.dim}${fmtBbsDate(l.ts_utc)} ${fmtBbsTime(l.ts_utc)}${C.reset} ${l.detail}`,
-          );
-    return [
-      hr('='),
-      `${C.bright}CALLER LOG${C.reset}`,
-      hr('='),
-      ...body,
-      '',
-      `${C.dim}Press Enter or MENU to return.${C.reset} `,
-    ].join('\n');
+    try {
+      return renderLogView(recentLog(LOG_VIEW_LIMIT));
+    } catch {
+      return `${IN_WORLD_ERROR}\n\n${C.dim}Press Enter or MENU to return.${C.reset} `;
+    }
   },
   help() {
     return ['Enter or MENU returns to the main menu.'];

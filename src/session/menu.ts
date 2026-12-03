@@ -15,7 +15,7 @@ function options(): string {
     `${C.bright}${C.cyan}[D]${C.reset} Door Games     The Crypt of the Dead Modem`,
     `${C.bright}${C.cyan}[F]${C.reset} Files          Public-domain texts, 90s style`,
     `${C.bright}${C.cyan}[L]${C.reset} Login Info     Your stats on this board`,
-    `${C.bright}${C.cyan}[G]${C.reset} Caller Log     Who has been through lately`,
+    `${C.bright}${C.cyan}[G]${C.reset} SysOp Log      Everything the SysOp has been up to`,
     `${C.bright}${C.cyan}[H]${C.reset} Help           What all these letters do`,
     `${C.bright}${C.cyan}[B]${C.reset} Bye            Log off (the line remembers you)`,
   ].join('\n');
@@ -37,7 +37,7 @@ export const menuScreen: Screen = {
   help() {
     return [
       'Hotkeys: M messages, C chat, D door, F files, L login info,',
-      'G caller log, H help, B bye. You can also type the word and Enter.',
+      'G SysOp log, H help, B bye. You can also type the word and Enter.',
       'SCORES shows the door-game leaderboard.',
     ];
   },
