@@ -4,6 +4,14 @@ import type { Screen, ScreenCtx } from './screen.js';
 import { UNKNOWN_CMD } from './screen.js';
 import { parseLine } from './parser.js';
 import { leaderboardText } from '../door/leaderboard.js';
+import { getPartyLine } from '../chat/partyLine.js';
+
+/** Live party-line presence, plus a nudge for callers not yet on it. */
+export function whoText(): string {
+  const rows = getPartyLine().whoLines();
+  rows.push('Press C to join them.');
+  return rows.join('\n');
+}
 
 function options(): string {
   return [
@@ -60,9 +68,7 @@ export const menuScreen: Screen = {
         ctx.go('files');
         return;
       case 'WHO':
-        ctx.io.write(
-          '\nJust you on this line for now. The party line opens soon.\n\n',
-        );
+        ctx.io.write(`\n${whoText()}\n\n`);
         ctx.refresh();
         return;
       case 'INFO':

@@ -41,7 +41,8 @@ export function normalizeLine(input: string): string {
     .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-  return stripped.trim().slice(0, 256);
+  // Tab, newline and CR survive the strip above; flatten them to spaces.
+  return stripped.replace(/[\t\n\r]/g, ' ').trim().slice(0, 256);
 }
 
 /**
