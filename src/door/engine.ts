@@ -283,6 +283,12 @@ export function step(state: RunState, command: DoorCommand | string): StepResult
     const cmd = typeof command === 'string' ? parseDoorCommand(command) : command;
     return stepCommand(state, cmd, worldFor(state.seed));
   } catch {
-    return refuse(state, 'The crypt flickers. Something broke on my end.');
+    // REQ-7.1: an unrecoverable run ends in-world. 'quit' abandons the run
+    // without persisting it; the screen then returns to the menu.
+    return {
+      state: { ...state, status: 'quit' },
+      output: ['The crypt flickers. Something broke on my end.'],
+      tookTurn: false,
+    };
   }
 }

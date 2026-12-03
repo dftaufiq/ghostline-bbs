@@ -92,3 +92,20 @@ test('stale doorRunId is treated as no run; garbage input never throws', () => {
   }
   assert.ok(topRuns(getDb(), 10) !== null);
 });
+
+test('in-game SCORES and the end ledger keep column alignment and banners stay multi-line', () => {
+  const t = setup('doorE');
+  t.send('start');
+  for (const c of WIN) t.send(c);
+  const table = leaderboardText().split('\n');
+  assert.ok(table.length > 1);
+  const afterFinish = t.text();
+  for (const row of table) assert.ok(afterFinish.includes(`\n${row}`), `ledger row kept verbatim: ${row}`);
+  t.out.length = 0;
+  t.session.screen = 'door';
+  t.send('start');
+  t.send('scores');
+  const text = t.text();
+  for (const row of table) assert.ok(text.includes(`\n${row}`), `SCORES row kept verbatim: ${row}`);
+  t.send('q');
+});

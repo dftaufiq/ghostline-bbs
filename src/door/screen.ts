@@ -53,8 +53,19 @@ function fit(lines: readonly string[]): string[] {
   return out;
 }
 
-function say(ctx: ScreenCtx, lines: readonly string[], prompt: string | null = DOOR_PROMPT): void {
-  ctx.io.write(`\n${fit(lines).join('\n')}\n${prompt === null ? '' : `\n${prompt}`}`);
+/**
+ * Write prose (wrapped to 79 columns) between optional preformatted blocks.
+ * `head` and `tail` lines (banners, tables) are written unchanged so column
+ * alignment and escape sequences survive.
+ */
+function say(
+  ctx: ScreenCtx,
+  lines: readonly string[],
+  prompt: string | null = DOOR_PROMPT,
+  raw: { head?: readonly string[]; tail?: readonly string[] } = {},
+): void {
+  const all = [...(raw.head ?? []), ...fit(lines), ...(raw.tail ?? [])];
+  ctx.io.write(`\n${all.join('\n')}\n${prompt === null ? '' : `\n${prompt}`}`);
 }
 
 const INTRO = [
@@ -99,7 +110,7 @@ function finishRun(ctx: ScreenCtx, state: RunState): void {
     outcome: kind,
   });
   clearRun(session);
-  const lines = [banner(kind === 'ESCAPED' ? 'door-escape' : 'door-death'), hr()];
+  const lines: string[] = [];
   if (kind === 'ESCAPED') {
     lines.push(`Final score: ${outcome.score}. Turns: ${outcome.turns}. Artifacts: ${outcome.artifacts}.`);
     if (res.improved && res.previousBest !== null) {
@@ -112,8 +123,11 @@ function finishRun(ctx: ScreenCtx, state: RunState): void {
   } else {
     lines.push('The run is logged as a death. Your best score is untouched.');
   }
-  lines.push('', 'The ledger:', ...leaderboardText().split('\n'));
-  say(ctx, lines, null);
+  lines.push('', 'The ledger:');
+  say(ctx, lines, null, {
+    head: [banner(kind === 'ESCAPED' ? 'door-escape' : 'door-death'), hr()],
+    tail: leaderboardText().split('\n'),
+  });
   emit('RUN_FINISHED', {
     userId: session.userId,
     handle: session.handle,
@@ -130,7 +144,7 @@ function playLine(held: Held, input: string, ctx: ScreenCtx): void {
   held.state = result.state;
   const head = normalizeLine(input).toUpperCase();
   if (head === 'SCORES') {
-    say(ctx, leaderboardText().split('\n'));
+    say(ctx, [], DOOR_PROMPT, { tail: leaderboardText().split('\n') });
     return;
   }
   const status = result.state.status;
@@ -176,7 +190,7 @@ export const doorScreen: Screen = {
       if (head === 'Q' || head === 'QUIT') {
         ctx.go('menu');
       } else if (head === 'SCORES') {
-        say(ctx, leaderboardText().split('\n'));
+        say(ctx, [], DOOR_PROMPT, { tail: leaderboardText().split('\n') });
       } else if (START_WORDS.has(head)) {
         beginRun(ctx);
       } else {

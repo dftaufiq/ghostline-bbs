@@ -199,3 +199,11 @@ test('huge and hostile lines are handled in-world', () => {
   assert.equal(r.tookTurn, false);
   assert.ok(r.output.every((l) => l.length <= 80));
 });
+
+test('an internal engine failure ends the run (REQ-7.1) instead of looping', async () => {
+  const { step, initialState } = await import('../../src/door/engine.js');
+  const s = initialState(1993);
+  const r = step(s, null as never);
+  assert.equal(r.state.status, 'quit');
+  assert.match(r.output.join(' '), /flickers/);
+});
