@@ -176,6 +176,12 @@ export function ceremonyTick(session: Session): void {
     ctx.go('files');
   } catch {
     cancelCeremony(session);
+    // Do not leave the session parked on a screen that has no state.
+    try {
+      if (session.screen === 'file-ceremony') ctx.go('files');
+    } catch {
+      // Nothing more to do.
+    }
   }
 }
 
@@ -184,7 +190,7 @@ export const fileCeremonyScreen: Screen = {
   render(session) {
     const c = ceremonies.get(session);
     if (c === undefined) return '';
-    const name = clip(plain(c.entry.displayName), 40);
+    const name = clip(plain(c.entry.displayName), 30);
     return [
       '',
       `Sending ${name} at 2400 baud. Do not touch the phone.`,

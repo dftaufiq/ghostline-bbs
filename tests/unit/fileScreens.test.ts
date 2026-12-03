@@ -128,6 +128,27 @@ test('a throwing write cancels the ceremony', () => {
   t.ctx.io.write = () => { throw new Error('gone'); };
   ceremonyTick(t.session);
   assert.ok(!ceremonyActive(t.session));
+  assert.equal(t.session.screen, 'files');
+});
+
+test('a failing write mid-ceremony leaves the session on files', () => {
+  setCatalogue(ENTRIES);
+  const t = setup();
+  fileListScreen.onLine('1', t.ctx);
+  ceremonyTick(t.session);
+  t.ctx.io.write = () => { throw new Error('gone'); };
+  ceremonyTick(t.session);
+  assert.equal(t.session.screen, 'files');
+  assert.ok(!ceremonyActive(t.session));
+});
+
+test('ceremony header stays <= 80 columns for a 40-char display name', () => {
+  const long = 'A'.repeat(36) + '.TXT';
+  setCatalogue([{ id: 1, realName: 'LONG.TXT', displayName: long, description: 'x', bytes: 10 }]);
+  const t = setup();
+  fileListScreen.onLine('1', t.ctx);
+  assertWidth(fileCeremonyScreen.render(t.session));
+  cancelCeremony(t.session);
 });
 
 test('entering the ceremony with no state returns to the list', () => {
