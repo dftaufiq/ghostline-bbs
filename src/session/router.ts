@@ -40,6 +40,8 @@ export function routeHotkey(key: string, ctx: ScreenCtx): void {
         ctx.go('chat');
         return;
       case 'D':
+        ctx.go('door');
+        return;
       case 'F':
         ctx.io.write(`\n${WING_DARK}\n\n`);
         ctx.refresh();

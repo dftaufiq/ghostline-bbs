@@ -17,6 +17,7 @@ const handlers: HandlerMap = {
   CHAT_JOINED: new Set(),
   CHAT_LEFT: new Set(),
   PAGE_SYSOP: new Set(),
+  RUN_FINISHED: new Set(),
 };
 
 export function on<K extends keyof Events>(kind: K, fn: Handler<K>): void {

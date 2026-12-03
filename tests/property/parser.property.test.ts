@@ -82,7 +82,7 @@ test('a word that is not a known command parses as unknown', () => {
   const words = fc.string({ minLength: 1, maxLength: 64 }).filter(
     (w) =>
       w.trim().length > 0 &&
-      !/^(help|bye|menu|boards|chat|door|files|info|log|who|q|quit|post|next|n|prev|p|reply|r|abort|send)$/i.test(
+      !/^(help|bye|menu|boards|chat|door|files|info|log|who|scores|q|quit|post|next|n|prev|p|reply|r|abort|send)$/i.test(
         w.trim(),
       ),
   );

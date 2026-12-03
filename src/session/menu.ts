@@ -3,6 +3,7 @@ import { banner, C, hr } from '../util/ansi.js';
 import type { Screen, ScreenCtx } from './screen.js';
 import { UNKNOWN_CMD } from './screen.js';
 import { parseLine } from './parser.js';
+import { leaderboardText } from '../door/leaderboard.js';
 
 export const WING_DARK =
   'That wing of the board is still dark. The rewiring continues. Try Messages [M] meanwhile.';
@@ -37,6 +38,7 @@ export const menuScreen: Screen = {
     return [
       'Hotkeys: M messages, C chat, D door, F files, L login info,',
       'G caller log, H help, B bye. You can also type the word and Enter.',
+      'SCORES shows the door-game leaderboard.',
     ];
   },
   onLine(input, ctx: ScreenCtx) {
@@ -51,6 +53,12 @@ export const menuScreen: Screen = {
         ctx.go('chat');
         return;
       case 'DOOR':
+        ctx.go('door');
+        return;
+      case 'SCORES':
+        ctx.io.write(`\n${leaderboardText()}\n\n`);
+        ctx.refresh();
+        return;
       case 'FILES':
         ctx.io.write(`\n${WING_DARK}\n\n`);
         ctx.refresh();
