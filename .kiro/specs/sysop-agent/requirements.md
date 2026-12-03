@@ -89,7 +89,7 @@ He speaks in the register of sysop-voice: dry 90s BBS humor, warm to newcomers, 
 
 - **Acceptance (EARS):**
   - **When** any SysOp action executes, **the system shall** append its log line to `sysop_log` (kind, BBS timestamp, in-world detail) atomically with the action.
-  - **When** a caller opens the log view (main-menu hotkey `L`, or the front-end log pane), **the system shall** render the most recent 50 entries newest-last, 80 columns, with in-world phrasing throughout — no technical strings, no stack traces, no "as an AI".
+  - **When** a caller opens the log view (main-menu hotkey `G`, or the command `LOG`, or the front-end log pane; `L` stays Login Info per terminal-session REQ-3.1), **the system shall** render the most recent 50 entries newest-last, 80 columns, with in-world phrasing throughout — no technical strings, no stack traces, no "as an AI".
   - **When** a log write fails, **the system shall** swallow the failure (console note only); the action itself must not be rolled back or lost.
   - **When** the log is read, **the system shall** derive it entirely from SQLite (survives restarts).
 

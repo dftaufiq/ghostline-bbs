@@ -24,6 +24,10 @@ export function on<K extends keyof Events>(kind: K, fn: Handler<K>): void {
   handlers[kind].add(fn);
 }
 
+export function off<K extends keyof Events>(kind: K, fn: Handler<K>): void {
+  handlers[kind].delete(fn);
+}
+
 export function emit<K extends keyof Events>(kind: K, payload: Events[K]): void {
   for (const fn of handlers[kind]) {
     try {

@@ -10,7 +10,8 @@ import { emit } from '../events.js';
 
 /** What the registry needs from a connection that holds a session. */
 export interface SessionSocket {
-  write(text: string): void;
+  /** False when the text could not reach the wire (closed or erroring socket). */
+  write(text: string): boolean | void;
   /** Force the wire closed (takeover by a newer connection). */
   terminate(reason: string): void;
 }
@@ -157,6 +158,21 @@ export class SessionRegistry {
     if (entry.conn !== null) return entry.session; // takeover path
     if (entry.expiresAt <= this.now()) return null;
     return entry.session;
+  }
+
+  /**
+   * Write one block of text to a caller's terminal if they are on the
+   * wire right now. False when they are away (or the write fails), so
+   * the sender can queue the words for next login.
+   */
+  deliver(handle: string, text: string): boolean {
+    const entry = this.entries.get(handle.toLowerCase());
+    if (entry === undefined || entry.conn === null) return false;
+    try {
+      return entry.conn.write(`\n${text}\n\n`) !== false;
+    } catch {
+      return false;
+    }
   }
 
   /** A socket went away. Start (or restart) the grace window. */

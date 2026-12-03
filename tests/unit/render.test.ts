@@ -36,3 +36,15 @@ test('sanitizeBody strips escapes and wraps long lines', () => {
     assert.ok(!line.includes('\x1b'));
   }
 });
+
+test('sanitizeBody keeps lines that already fit exactly as written', () => {
+  const art = ['  ██  ██', ' ██    ██', '    ██', 'a  b   c'];
+  assert.deepEqual(sanitizeBody(art.join('\n')), art);
+  assert.deepEqual(sanitizeBody('tab\there   '), ['tab here']);
+});
+
+test('sanitizeBody still wraps a line that does not fit, and never exceeds the width', () => {
+  const lines = sanitizeBody(`  ${'word '.repeat(40)}`);
+  assert.ok(lines.length > 1);
+  for (const l of lines) assert.ok(l.length <= 80);
+});

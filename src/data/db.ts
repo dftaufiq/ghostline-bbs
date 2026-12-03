@@ -7,7 +7,7 @@ import { seedDatabase } from './seed.js';
 
 export type Db = DatabaseSync;
 
-const MIGRATION_VERSION = 3;
+const MIGRATION_VERSION = 4;
 
 let instance: Db | null = null;
 

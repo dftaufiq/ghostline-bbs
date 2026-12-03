@@ -14,6 +14,7 @@ import type { SessionRegistry } from './registry.js';
 import { C, banner, hr } from '../util/ansi.js';
 import { leave } from '../chat/membership.js';
 import { makeChatPusher } from '../chat/chatScreen.js';
+import { deliverPendingNotices } from '../sysop/pending.js';
 import type { ChatPusher } from '../chat/types.js';
 
 /** Minimal socket surface Connection needs (ws satisfies this). */
@@ -52,12 +53,14 @@ export class Connection implements SessionRegistrySessionSocket {
 
   // SessionRegistry.SessionSocket surface ---------------------------------
 
-  write(text: string): void {
-    if (this.closed) return;
+  write(text: string): boolean {
+    if (this.closed) return false;
     try {
       this.socket.send(encodeOut(text));
+      return true;
     } catch {
       // The socket is already gone; nothing to say and no one listening.
+      return false;
     }
   }
 
@@ -180,6 +183,12 @@ export class Connection implements SessionRegistrySessionSocket {
     emit('RESUME', { userId: session.userId, handle: session.handle });
     this.write(`\n${resumeGreeting(session.handle)}\n`);
     this.renderScreen();
+    this.deliverNotices(session.userId);
+  }
+
+  /** Post-auth hook: queued SysOp notices land right after the screen (sysop-agent REQ-2.1). */
+  private deliverNotices(userId: number): void {
+    deliverPendingNotices(getDb(), userId, (text) => this.write(text));
   }
 
   private onAuthenticated(user: UserRow, isNew: boolean): void {
@@ -192,6 +201,7 @@ export class Connection implements SessionRegistrySessionSocket {
       emit('RESUME', { userId: session.userId, handle: session.handle });
       this.write(`\n${resumeGreeting(session.handle)}\n`);
       this.renderScreen();
+      this.deliverNotices(session.userId);
       return;
     }
     const { session, mode } = this.registry.attach(this, user);
@@ -204,6 +214,7 @@ export class Connection implements SessionRegistrySessionSocket {
       );
     }
     this.renderScreen();
+    this.deliverNotices(session.userId);
   }
 
   renderScreen(): void {
