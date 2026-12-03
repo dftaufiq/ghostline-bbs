@@ -30,6 +30,19 @@
     cursorBlink: true,
     fontFamily: '"IBM VGA", "IBM Plex Mono", "DejaVu Sans Mono", "Courier New", monospace',
     fontSize: 15,
+    // OSC 8 links from the server are relative (/files/NAME); xterm's
+    // default handler wants absolute URLs.
+    linkHandler: {
+      activate: function (event, uri) {
+        try {
+          var url = new URL(uri, window.location.href);
+          if (url.origin !== window.location.origin) return;
+          window.open(url.href, '_blank');
+        } catch (e) {
+          // Not a link we can follow.
+        }
+      }
+    },
     theme: {
       background: '#000004',
       foreground: '#b4b4b4',

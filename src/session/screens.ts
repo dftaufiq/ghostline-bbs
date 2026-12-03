@@ -13,6 +13,7 @@ import {
 
 import { chatScreen } from '../chat/chatScreen.js';
 import { doorScreen } from '../door/screen.js';
+import { fileCeremonyScreen, fileListScreen } from '../files/screens.js';
 
 export const SCREENS: Record<ScreenId, Screen> = {
   menu: menuScreen,
@@ -25,6 +26,8 @@ export const SCREENS: Record<ScreenId, Screen> = {
   'compose-reply': composeReplyScreen,
   chat: chatScreen,
   door: doorScreen,
+  files: fileListScreen,
+  'file-ceremony': fileCeremonyScreen,
 };
 
 export function getScreen(id: ScreenId): Screen {

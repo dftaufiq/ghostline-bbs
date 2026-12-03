@@ -76,7 +76,7 @@ Handler:
 
 ### `public/files/`
 
-Seeded with at least five public-domain texts sourced from Project Gutenberg (short works, pre-1927). In-world filenames use all-caps 8.3 format where plausible (e.g. `OZYMNDAS.TXT`, `RAVEN666.TXT`). The catalogue definition lives in `src/files/catalogue.ts` as a plain typed array — no database, no config file.
+Seeded with six original short texts (CC0, written in the SysOp voice; see public/files/). In-world filenames use all-caps 8.3 format where plausible (e.g. `GHSTRULE.TXT`, `NOCARRIR.TXT`). The catalogue definition lives in `src/files/catalogue.ts` as a plain typed array — no database, no config file.
 
 ## Rendering rules
 

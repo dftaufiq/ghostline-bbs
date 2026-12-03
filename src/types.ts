@@ -10,7 +10,9 @@ export type ScreenId =
   | 'compose-post'
   | 'compose-reply'
   | 'chat'
-  | 'door';
+  | 'door'
+  | 'files'
+  | 'file-ceremony';
 
 /** Result of the pure command parser. */
 export type ParseResult =

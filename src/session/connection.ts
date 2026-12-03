@@ -13,6 +13,7 @@ import { routeHotkey, routeLine } from './router.js';
 import type { SessionRegistry } from './registry.js';
 import { C, banner, hr } from '../util/ansi.js';
 import { leave } from '../chat/membership.js';
+import { cancelCeremony } from '../files/screens.js';
 import { makeChatPusher } from '../chat/chatScreen.js';
 import { deliverPendingNotices } from '../sysop/pending.js';
 import type { ChatPusher } from '../chat/types.js';
@@ -67,6 +68,7 @@ export class Connection implements SessionRegistrySessionSocket {
   /** Force the wire closed (registry takeover). No logoff ceremony. */
   terminate(reason: string): void {
     this.closed = true;
+    if (this.session !== null) cancelCeremony(this.session);
     try {
       this.socket.send(encodeClose(reason));
     } catch {
@@ -129,6 +131,7 @@ export class Connection implements SessionRegistrySessionSocket {
   /** One exit from the party line, whatever the cause. Never throws. */
   private leaveLine(reason: 'bye' | 'lost carrier' | 'socket error'): void {
     if (this.session === null) return;
+    cancelCeremony(this.session);
     leave(this.session, reason, { pusher: this.chatPusher });
   }
 

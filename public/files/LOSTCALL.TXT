@@ -1,0 +1,31 @@
+Original work. Written for GhostLine BBS and dedicated to the public
+domain under CC0 1.0. Copy it, mangle it, upload it elsewhere.
+
+              LEDGER OF LOST CALLERS (PARTIAL)
+
+ These are handles that logged on and did not log off. I keep the
+ record because someone should. Times are as the log shows them.
+
+  HANDLE        LAST SEEN         LAST WORDS ON THE BOARD
+  ------------  ----------------  --------------------------------
+  NIGHTHAWK     02:14, a Tuesday  "back in five, getting coffee"
+  SILVERFOX     03:40, a Friday   "anyone else hear that?"
+  DR_WATSON     01:05, a Sunday   "my cursor moved by itself"
+  PIXELPETE     04:22, a Monday   "just one more level"
+  LADY_LOVELACE 23:58, a Sunday   "see you all tomorrow"
+  XYZZY         00:00, a Thursday "nothing happens"
+  OLD_BAUD      05:51, a Friday   "carrier detected. weird."
+  MOTHBOY       02:30, a Tuesday  "the screen is getting warm"
+
+ NOTES
+   - None of them were banned. I want that on the record.
+   - Their mailboxes remain open. Messages are still accepted, and
+     occasionally, still read.
+   - If you recognize a handle, post on the boards. Do not call the
+     number they used. It is a laundromat now, and they are annoyed.
+
+ If you are reading this at 3 AM, please go to bed. If you are
+ reading this at 3 AM and your handle is on the list, I have already
+ made room for you.
+
+ -- The SysOp (deceased, still on duty)
