@@ -1,0 +1,193 @@
+// The SysOp's hands (sysop-agent task 6; REQ-1.1, REQ-2.1, REQ-3.1, REQ-5.1,
+// REQ-7.1, REQ-8.1). Impure executor for the actions the rule engine
+// decides. Each tool does its work, then appends its own sysop_log row in
+// the same execution. A failed log write is swallowed by appendLog and
+// never undoes the action.
+import type { Db } from '../data/db.js';
+import { findBoard, insertPost } from '../data/boards.js';
+import { loadDayData } from '../data/dayData.js';
+import { enqueueNotice } from '../data/pendingNotices.js';
+import { LAST_BULLETIN_KEY, setMeta } from '../data/sysopMeta.js';
+import { appendLog } from '../data/sysopLog.js';
+import { ensureSysopUser } from '../data/users.js';
+import {
+  bbsDate,
+  composeBulletin,
+  composeGreeting,
+  composeModerationNotice,
+  composePageResponse,
+  composeTitleNotice,
+} from './compose.js';
+import { TITLE_SEPARATOR } from './rules.js';
+import type { SysOpAction } from './types.js';
+
+type Act<K extends SysOpAction['kind']> = Extract<SysOpAction, { kind: K }>;
+
+/** The slice of the party line the tools need. */
+export interface LineLike {
+  sysopSay(text: string): void;
+  presence(): string[];
+}
+
+/** The slice of the session registry the tools need. */
+export interface DeliveryLike {
+  /** True when the text reached the caller's terminal now. */
+  deliver(handle: string, text: string): boolean;
+}
+
+export interface ToolDeps {
+  db: Db;
+  line: LineLike;
+  registry: DeliveryLike;
+  now?: () => number;
+}
+
+const GENERAL = 'General';
+
+export class SysOpTools {
+  private readonly now: () => number;
+
+  constructor(private readonly deps: ToolDeps) {
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  /** Run one decided action. Throws if the action itself failed. */
+  execute(action: SysOpAction): void {
+    switch (action.kind) {
+      case 'Greet':
+        return this.greet(action);
+      case 'Moderate':
+        return this.moderate(action);
+      case 'AwardTitle':
+        return this.awardTitle(action);
+      case 'TagTournament':
+        return this.tagTournament(action);
+      case 'RespondToPage':
+        return this.respondToPage(action);
+      case 'PostBulletin':
+        this.postBulletin(action);
+        return;
+    }
+  }
+
+  /** Tell a caller now if they are on the wire, else leave a note for next login. */
+  private notify(userId: number, handle: string, text: string): 'now' | 'queued' {
+    if (this.deps.registry.deliver(handle, text)) return 'now';
+    enqueueNotice(this.deps.db, userId, text, this.now());
+    return 'queued';
+  }
+
+  greet(a: Act<'Greet'>): void {
+    const how = this.notify(a.userId, a.handle, composeGreeting(a.handle, a.variant));
+    appendLog(
+      'GREET',
+      how === 'now'
+        ? `Greeted ${a.handle} at the door.`
+        : `${a.handle} was gone before I could say hello. A note waits for their next call.`,
+      this.deps.db,
+    );
+  }
+
+  moderate(a: Act<'Moderate'>): void {
+    const { db } = this.deps;
+    const table = a.target === 'post' ? 'posts' : 'replies';
+    const res = db
+      .prepare(`UPDATE ${table} SET deleted_utc = ? WHERE id = ? AND deleted_utc IS NULL`)
+      .run(this.now(), a.id);
+    // Already gone (removed by another hand): nothing to notify, nothing to log.
+    if (Number(res.changes) === 0) return;
+    let how: 'now' | 'queued' | 'lost' = 'lost';
+    try {
+      how = this.notify(a.authorId, a.authorHandle, composeModerationNotice(a.target, a.word, a.boardName));
+    } catch {
+      // The post is gone; the notice could not be queued either. The log says so.
+    }
+    const what = a.target === 'post' ? 'post' : 'reply';
+    appendLog(
+      'MODERATE',
+      `Removed a ${what} by ${a.authorHandle} on ${a.boardName}. The word "${a.word}" is not welcome here.` +
+        (how === 'queued' ? ' Notice left for their next call.' : ''),
+      db,
+    );
+  }
+
+  awardTitle(a: Act<'AwardTitle'>): void {
+    const { db } = this.deps;
+    const row = db.prepare('SELECT title FROM users WHERE id = ?').get(a.userId) as
+      | { title: string | null }
+      | undefined;
+    if (row === undefined) return;
+    const held = (row.title ?? '').split(TITLE_SEPARATOR).filter((t) => t.length > 0);
+    if (held.includes(a.title)) return; // never awarded twice
+    const next = [...held, a.title].join(TITLE_SEPARATOR);
+    db.prepare('UPDATE users SET title = ? WHERE id = ?').run(next, a.userId);
+    try {
+      this.notify(a.userId, a.handle, composeTitleNotice(a.handle, a.title, a.citation));
+    } catch {
+      // The title stands even if the paperwork cannot be delivered.
+    }
+    appendLog('TITLE', `${a.handle} was granted the title of ${a.title}, ${a.citation}.`, db);
+  }
+
+  tagTournament(a: Act<'TagTournament'>): void {
+    const { db } = this.deps;
+    const res = db.prepare('UPDATE door_runs SET tournament = 1 WHERE id = ?').run(a.runId);
+    if (Number(res.changes) === 0) return;
+    const who = db
+      .prepare('SELECT u.handle AS handle FROM door_runs r JOIN users u ON u.id = r.user_id WHERE r.id = ?')
+      .get(a.runId) as { handle: string } | undefined;
+    appendLog(
+      'TOURNAMENT',
+      `${who?.handle ?? 'A caller'} descended into the Crypt during the tournament. The run is entered in the ledger.`,
+      db,
+    );
+  }
+
+  /** Say something on the party line, attributed to the SysOp, and log it. */
+  announce(text: string, kind = 'ANNOUNCE', detail = 'I said a few words on the party line.'): void {
+    this.deps.line.sysopSay(text);
+    appendLog(kind, detail, this.deps.db);
+  }
+
+  respondToPage(a: Act<'RespondToPage'>): void {
+    const text = composePageResponse(a.handle, a.variant);
+    const onLine = this.deps.line
+      .presence()
+      .some((h) => h.toLowerCase() === a.handle.toLowerCase());
+    if (onLine) {
+      this.deps.line.sysopSay(text);
+    } else {
+      // Not on the line: answer to the caller's own terminal if they are on the wire.
+      this.deps.registry.deliver(a.handle, `The SysOp | ${text}`);
+    }
+    appendLog('PAGE_ANSWER', `Answered ${a.handle}'s page.`, this.deps.db);
+  }
+
+  /**
+   * Post the nightly bulletin to General as the seeded SysOp user and
+   * record the day as done, in one transaction. Returns the post id.
+   */
+  postBulletin(a: Act<'PostBulletin'>): number {
+    const { db } = this.deps;
+    const general = (db.prepare('SELECT id FROM boards WHERE name = ?').get(GENERAL) as
+      | { id: number }
+      | undefined) ?? null;
+    if (general === null || findBoard(db, general.id) === null) {
+      throw new Error('General is missing from the board list');
+    }
+    const sysop = ensureSysopUser(db);
+    const text = composeBulletin(loadDayData(db, a.dateKey));
+    let postId: number;
+    db.exec('BEGIN');
+    try {
+      postId = insertPost(db, general.id, sysop.id, `Bulletin for ${bbsDate(a.dateKey)}`, text);
+      setMeta(db, LAST_BULLETIN_KEY, a.dateKey);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    appendLog('BULLETIN', `I posted the bulletin for ${bbsDate(a.dateKey)} on General.`, db);
+    return postId;
+  }
+}

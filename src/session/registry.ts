@@ -159,6 +159,22 @@ export class SessionRegistry {
     return entry.session;
   }
 
+  /**
+   * Write one block of text to a caller's terminal if they are on the
+   * wire right now. False when they are away (or the write fails), so
+   * the sender can queue the words for next login.
+   */
+  deliver(handle: string, text: string): boolean {
+    const entry = this.entries.get(handle.toLowerCase());
+    if (entry === undefined || entry.conn === null) return false;
+    try {
+      entry.conn.write(`\n${text}\n\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** A socket went away. Start (or restart) the grace window. */
   detach(conn: SessionSocket): void {
     const key = this.holders.get(conn);

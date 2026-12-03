@@ -141,3 +141,29 @@ test('registry works against a real user row (db round-trip)', () => {
   assert.equal(session.moduleContext.doorRunId, null);
   reg.stop();
 });
+
+test('deliver writes to a live caller, and reports false for absent or dead wires', () => {
+  const reg = new SessionRegistry({ graceMs: 5_000 });
+  try {
+    const { sock, state } = fakeSocket();
+    reg.attach(sock, makeUser(91, 'Courier'));
+    assert.equal(reg.deliver('courier', 'A word for you.'), true);
+    assert.deepEqual(state.sent, ['\nA word for you.\n\n']);
+
+    assert.equal(reg.deliver('nobody', 'hello'), false);
+
+    reg.detach(sock);
+    assert.equal(reg.deliver('Courier', 'too late'), false, 'in the grace window: not on the wire');
+
+    const dead: SessionSocket = {
+      write: () => {
+        throw new Error('wire gone');
+      },
+      terminate: () => undefined,
+    };
+    reg.attach(dead, makeUser(92, 'Ghosted'));
+    assert.equal(reg.deliver('Ghosted', 'hello?'), false);
+  } finally {
+    reg.stop();
+  }
+});

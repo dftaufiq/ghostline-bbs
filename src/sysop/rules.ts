@@ -22,6 +22,9 @@ export function inTournamentWindow(ms: number): boolean {
   return d.getUTCDay() === TOURNAMENT_WEEKDAY_UTC;
 }
 
+/** users.title holds every title held, joined with this separator. */
+export const TITLE_SEPARATOR = ' / ';
+
 export interface TitleRule {
   title: string;
   citation: string;
