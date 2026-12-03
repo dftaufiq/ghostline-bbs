@@ -81,7 +81,12 @@ export function routeLine(
       return;
     }
     const result = parseLine(text, ctx.session.screen);
-    if (result.kind === 'empty') return;
+    if (result.kind === 'empty') {
+      // The info screens promise "Press Enter ... to return".
+      const here = ctx.session.screen;
+      if (here === 'login-info' || here === 'caller-log') ctx.go('menu');
+      return;
+    }
     if (result.kind === 'command') {
       switch (result.name) {
         case 'HELP':

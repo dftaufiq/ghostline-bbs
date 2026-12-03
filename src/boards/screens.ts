@@ -243,7 +243,11 @@ function confirmPrompt(): string {
 
 function renderDraft(subject: string, bodyLines: string[]): string[] {
   const lines = [hr()];
-  if (subject.length > 0) lines.push(`${C.bright}Subject:${C.reset} ${subject}`);
+  // Defence in depth: the subject is cleaned on entry, but render never trusts it.
+  const shownSubject = stripAnsi(subject).replace(/[\t\n\r]/g, ' ').slice(0, 60);
+  if (shownSubject.length > 0) {
+    lines.push(`${C.bright}Subject:${C.reset} ${shownSubject}`);
+  }
   if (bodyLines.length > 0) {
     lines.push(`${C.bright}Body so far:${C.reset}`);
     lines.push(...sanitizeBody(bodyLines.join('\n')));
