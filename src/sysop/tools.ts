@@ -12,6 +12,7 @@ import { appendLog } from '../data/sysopLog.js';
 import { ensureSysopUser } from '../data/users.js';
 import {
   bbsDate,
+  bulletinProse,
   composeBulletin,
   composeChampionLines,
   composeCrowningPost,
@@ -21,7 +22,9 @@ import {
   composePageResponse,
   composeTitleNotice,
   composeTournamentOpen,
+  greetingProse,
 } from './compose.js';
+import type { RewordKind } from './llm.js';
 import { TITLE_SEPARATOR, titledKey } from './rules.js';
 import type { SysOpAction } from './types.js';
 
@@ -55,11 +58,33 @@ export class SysOpTools {
     this.now = deps.now ?? (() => Date.now());
   }
 
-  /** Run one decided action. Throws if the action itself failed. */
-  execute(action: SysOpAction): void {
+  /**
+   * The text of an action that LLM mode may reword: greetings, bulletin
+   * prose, page responses. Everything else (moderation, titles, logs,
+   * tournament lines) is never reworded, so this returns null for it.
+   */
+  rewordable(action: SysOpAction): { kind: RewordKind; text: string } | null {
     switch (action.kind) {
       case 'Greet':
-        return this.greet(action);
+        return { kind: 'greeting', text: greetingProse(action.handle, action.variant) };
+      case 'RespondToPage':
+        return { kind: 'page', text: composePageResponse(action.handle, action.variant) };
+      case 'PostBulletin':
+        return { kind: 'bulletin', text: bulletinProse(loadDayData(this.deps.db, action.dateKey)) };
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Run one decided action. Throws if the action itself failed.
+   * `reworded` is LLM-mode prose for a rewordable action; unusable text
+   * is ignored in favor of the deterministic version.
+   */
+  execute(action: SysOpAction, reworded?: string): void {
+    switch (action.kind) {
+      case 'Greet':
+        return this.greet(action, reworded);
       case 'Moderate':
         return this.moderate(action);
       case 'AwardTitle':
@@ -67,13 +92,13 @@ export class SysOpTools {
       case 'TagTournament':
         return this.tagTournament(action);
       case 'RespondToPage':
-        return this.respondToPage(action);
+        return this.respondToPage(action, reworded);
       case 'OpenTournament':
         return this.openTournament();
       case 'CrownChampion':
         return this.crownChampion(action);
       case 'PostBulletin':
-        this.postBulletin(action);
+        this.postBulletin(action, reworded);
         return;
     }
   }
@@ -85,8 +110,8 @@ export class SysOpTools {
     return 'queued';
   }
 
-  greet(a: Act<'Greet'>): void {
-    const how = this.notify(a.userId, a.handle, composeGreeting(a.handle, a.variant));
+  greet(a: Act<'Greet'>, reworded?: string): void {
+    const how = this.notify(a.userId, a.handle, composeGreeting(a.handle, a.variant, reworded));
     appendLog(
       'GREET',
       how === 'now'
@@ -206,8 +231,8 @@ export class SysOpTools {
     return general.id;
   }
 
-  respondToPage(a: Act<'RespondToPage'>): void {
-    const text = composePageResponse(a.handle, a.variant);
+  respondToPage(a: Act<'RespondToPage'>, reworded?: string): void {
+    const text = composePageResponse(a.handle, a.variant, reworded);
     const onLine = this.deps.line
       .presence()
       .some((h) => h.toLowerCase() === a.handle.toLowerCase());
@@ -224,11 +249,11 @@ export class SysOpTools {
    * Post the nightly bulletin to General as the seeded SysOp user and
    * record the day as done, in one transaction. Returns the post id.
    */
-  postBulletin(a: Act<'PostBulletin'>): number {
+  postBulletin(a: Act<'PostBulletin'>, reworded?: string): number {
     const { db } = this.deps;
     const generalId = this.generalId();
     const sysop = ensureSysopUser(db);
-    const text = composeBulletin(loadDayData(db, a.dateKey));
+    const text = composeBulletin(loadDayData(db, a.dateKey), reworded);
     let postId: number;
     db.exec('BEGIN');
     try {

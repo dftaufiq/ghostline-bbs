@@ -49,6 +49,36 @@ function paragraphs(paras: readonly string[]): string {
   return paras.map((p) => wrapLine(p, WRAP_COLS).join('\n')).join('\n\n');
 }
 
+/** Typographic characters an LLM likes, mapped to what a 1993 terminal can show. */
+const ASCII_MAP: Record<string, string> = {
+  '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"',
+  '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u00a0': ' ',
+};
+
+/**
+ * Make reworded text safe to deliver: printable ASCII only, one paragraph
+ * per blank-line block, bounded length. Null when nothing usable is left.
+ * Deterministic text never passes through here; only LLM output does.
+ */
+export function cleanProse(raw: unknown, maxChars = 800): string | null {
+  if (typeof raw !== 'string') return null;
+  const mapped = raw.replace(/[\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u00a0]/g, (c) => ASCII_MAP[c] ?? ' ');
+  const paras = mapped
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map((p) =>
+      p
+        .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/[^\x20-\x7e]/g, '')
+        .trim(),
+    )
+    .filter((p) => p.length > 0);
+  if (paras.length === 0) return null;
+  const text = paras.join('\n\n');
+  return text.length > maxChars ? null : text;
+}
+
 // ---------------------------------------------------------------- greetings
 
 export const GREETING_POOL: readonly string[] = [
@@ -66,9 +96,16 @@ export const GREETING_POOL: readonly string[] = [
     'at all hours, and the Crypt takes anyone foolish enough to enter.',
 ];
 
-export function composeGreeting(handle: string, variant: number): string {
+/** The greeting's prose, without the sign-off (the part LLM mode may reword). */
+export function greetingProse(handle: string, variant: number): string {
   const h = cleanName(handle) || 'caller';
-  return `${paragraphs([pick(GREETING_POOL, variant).replaceAll('{h}', h)])}\n\n${SIGNOFF}`;
+  return pick(GREETING_POOL, variant).replaceAll('{h}', h);
+}
+
+/** `reworded` replaces the prose when it is usable; the sign-off always stays. */
+export function composeGreeting(handle: string, variant: number, reworded?: string): string {
+  const prose = cleanProse(reworded) ?? greetingProse(handle, variant);
+  return `${paragraphs(prose.split('\n\n'))}\n\n${SIGNOFF}`;
 }
 
 // ---------------------------------------------------------- page responses
@@ -82,9 +119,15 @@ export const PAGE_POOL: readonly string[] = [
   'Felt that page, {h}. I am dead, not deaf.',
 ];
 
-export function composePageResponse(handle: string, variant: number): string {
+/** Longest page response that still fits beside the party-line tag. */
+export const PAGE_MAX_CHARS = 68;
+
+export function composePageResponse(handle: string, variant: number, reworded?: string): string {
   const h = cleanName(handle) || 'caller';
-  return pick(PAGE_POOL, variant).replaceAll('{h}', h);
+  const line = cleanProse(reworded, PAGE_MAX_CHARS)?.replace(/\n+/g, ' ');
+  return line !== undefined && line.length <= PAGE_MAX_CHARS
+    ? line
+    : pick(PAGE_POOL, variant).replaceAll('{h}', h);
 }
 
 // ------------------------------------------------------ moderation, titles
@@ -176,7 +219,7 @@ function plural(n: number, one: string, many: string): string {
  * day data gives an identical string; every line fits in 80 columns and
  * the text carries no control characters other than newlines.
  */
-export function composeBulletinBody(day: DayData): string {
+export function bulletinProse(day: DayData): string {
   const seed = hash32(typeof day.dateKey === 'string' ? day.dateKey : '');
   const date = bbsDate(day.dateKey);
   const boards = (Array.isArray(day.postsByBoard) ? day.postsByBoard : [])
@@ -191,7 +234,7 @@ export function composeBulletinBody(day: DayData): string {
   const tournament = tournamentParagraphs(day);
 
   if (posts === 0 && callers === 0 && scores.length === 0) {
-    return `${paragraphs([pick(QUIET_POOL, seed), ...tournament])}\n\n${SIGNOFF}`;
+    return [pick(QUIET_POOL, seed), ...tournament].join('\n\n');
   }
 
   const paras = [pick(OPENER_POOL, seed).replaceAll('{d}', date)];
@@ -214,7 +257,13 @@ export function composeBulletinBody(day: DayData): string {
       : 'Top door scores: ' + scores.map((s, i) => `${i + 1}. ${s.handle} ${s.score}`).join(', ') + '.',
   );
   paras.push(...tournament);
-  return `${paragraphs(paras)}\n\n${SIGNOFF}`;
+  return paras.join('\n\n');
+}
+
+/** Prose, then sign-off. `reworded` replaces the prose when it is usable. */
+export function composeBulletinBody(day: DayData, reworded?: string): string {
+  const prose = cleanProse(reworded, 1500) ?? bulletinProse(day);
+  return `${paragraphs(prose.split('\n\n'))}\n\n${SIGNOFF}`;
 }
 
 function tournamentParagraphs(day: DayData): string[] {
@@ -273,7 +322,7 @@ export function composeCrowningPost(
  * The full bulletin: block-letter header with the summarized day's date
  * embedded, then the prose and sign-off (REQ-4.1).
  */
-export function composeBulletin(day: DayData): string {
+export function composeBulletin(day: DayData, reworded?: string): string {
   const header = renderHeader('BULLETIN', dateKeyMs(day.dateKey) ?? Number.NaN);
-  return `${header.join('\n')}\n\n${composeBulletinBody(day)}`;
+  return `${header.join('\n')}\n\n${composeBulletinBody(day, reworded)}`;
 }

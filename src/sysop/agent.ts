@@ -10,6 +10,7 @@ import type { Events } from '../types.js';
 import { bbsDate } from './compose.js';
 import { decide } from './rules.js';
 import { championForWindow } from './snapshot.js';
+import { PASSTHROUGH, type Reworder } from './llm.js';
 import { buildSnapshot } from './snapshot.js';
 import { lastClosedWindowKey, openWindowKey } from './tournament.js';
 import { SysOpTools, type DeliveryLike, type LineLike } from './tools.js';
@@ -52,6 +53,8 @@ export interface AgentOptions {
   bulletinHourUtc?: number;
   /** SYSOP_BULLETIN_NOW=1: post yesterday's bulletin on the first tick. */
   bulletinNow?: boolean;
+  /** LLM mode (task 11). Omitted or disabled: fully deterministic, no network. */
+  reworder?: Reworder;
 }
 
 /** Options read from the environment (the server's entry point). */
@@ -76,6 +79,8 @@ export class SysOpAgent {
   private readonly tickMs: number;
   private readonly bulletinHour: number;
   private bulletinNow: boolean;
+  private readonly reworder: Reworder;
+  private asyncBusy = false;
 
   private queue: SysOpEvent[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -91,6 +96,7 @@ export class SysOpAgent {
     this.tickMs = Math.max(MIN_TICK_MS, opts.tickMs ?? DEFAULT_TICK_MS);
     this.bulletinHour = opts.bulletinHourUtc ?? DEFAULT_BULLETIN_HOUR_UTC;
     this.bulletinNow = opts.bulletinNow ?? false;
+    this.reworder = opts.reworder ?? PASSTHROUGH;
     this.tools = new SysOpTools({
       db: opts.db,
       line: opts.line,
@@ -124,9 +130,9 @@ export class SysOpAgent {
     on('REPLY_CREATED', this.onReply);
     on('PAGE_SYSOP', this.onPage);
     on('RUN_FINISHED', this.onRun);
-    this.timer = setInterval(() => this.tickNow(), this.tickMs);
+    this.timer = setInterval(() => this.scheduledTick(), this.tickMs);
     this.timer.unref?.();
-    this.tickNow();
+    this.scheduledTick();
   }
 
   stop(): void {
@@ -146,11 +152,52 @@ export class SysOpAgent {
     return this.queue.length;
   }
 
+  /** The interval's tick: async only when LLM mode is on, so the default path stays synchronous. */
+  private scheduledTick(): void {
+    if (this.reworder.enabled) void this.tickAsync();
+    else this.tickNow();
+  }
+
   /**
-   * One tick: drain, snapshot, decide, execute. Never throws. An empty
-   * queue with no bulletin due does nothing and writes nothing.
+   * One deterministic tick, synchronously: drain, snapshot, decide,
+   * execute. Never throws. An empty queue with nothing due does nothing
+   * and writes nothing. Tests drive the loop with this.
    */
   tickNow(): void {
+    for (const action of this.plan()) this.run(action);
+  }
+
+  /**
+   * The same tick with LLM mode: greetings, bulletin prose, and page
+   * responses are offered to the reworder first (5s ceiling, no retry).
+   * Whatever it returns or fails to return, the action still runs.
+   */
+  async tickAsync(): Promise<void> {
+    if (this.asyncBusy) return; // the previous tick is still talking; events wait their turn
+    this.asyncBusy = true;
+    try {
+      for (const action of this.plan()) {
+        let reworded: string | undefined;
+        try {
+          const r = this.reworder.enabled ? this.tools.rewordable(action) : null;
+          if (r !== null) {
+            const out = await this.reworder.reword(r.text, r.kind);
+            if (out !== r.text) reworded = out;
+          }
+        } catch {
+          reworded = undefined;
+        }
+        this.run(action, reworded);
+      }
+    } catch (err) {
+      this.rattle(err);
+    } finally {
+      this.asyncBusy = false;
+    }
+  }
+
+  /** Drain the queue and decide this tick's actions. Never throws. */
+  private plan(): SysOpAction[] {
     try {
       const events = this.queue;
       this.queue = [];
@@ -166,7 +213,7 @@ export class SysOpAgent {
         triggers.tournamentOpen == null &&
         triggers.tournamentClose == null
       ) {
-        return;
+        return [];
       }
       let actions: SysOpAction[];
       try {
@@ -176,15 +223,16 @@ export class SysOpAgent {
         // The bulletin is still owed; the rest of this drain is lost.
         actions = dayRollover === null ? [] : [{ kind: 'PostBulletin', dateKey: dayRollover }];
       }
-      for (const action of actions) this.run(action);
+      return actions;
     } catch (err) {
       this.rattle(err);
+      return [];
     }
   }
 
-  private run(action: SysOpAction): void {
+  private run(action: SysOpAction, reworded?: string): void {
     try {
-      this.tools.execute(action);
+      this.tools.execute(action, reworded);
       if (action.kind === 'PostBulletin') {
         this.retry = null;
         this.attempts.delete(action.dateKey);
