@@ -15,7 +15,7 @@ function setup() {
 
 const base = { seed: 1993, turns: 10, artifacts: 4 } as const;
 
-test('schema: tables, index, and user_version 3 exist', () => {
+test('schema: tables, index, and user_version 4 exist', () => {
   const { db } = setup();
   const names = (
     db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','index')").all() as {
@@ -26,7 +26,7 @@ test('schema: tables, index, and user_version 3 exist', () => {
     assert.ok(names.includes(n), n);
   }
   const v = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(v.user_version, 3);
+  assert.equal(v.user_version, 4);
 });
 
 test('first escape creates the best; a lower escape leaves it intact', () => {

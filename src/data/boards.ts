@@ -23,7 +23,8 @@ export function findBoard(db: Db, id: number): BoardRow | null {
 export function boardStats(db: Db, boardId: number): BoardStats {
   const row = db
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(created_utc) AS last FROM posts WHERE board_id = ?`,
+      `SELECT COUNT(*) AS n, MAX(created_utc) AS last FROM posts
+       WHERE board_id = ? AND deleted_utc IS NULL`,
     )
     .get(boardId) as { n: number; last: number | null };
   return { postCount: row.n, lastPostUtc: row.last };
@@ -69,9 +70,10 @@ export function postHeaders(
     .prepare(
       `SELECT p.id, p.subject, p.created_utc,
               COALESCE(u.handle, '(former caller)') AS author,
-              (SELECT COUNT(*) FROM replies r WHERE r.post_id = p.id) AS replies
+              (SELECT COUNT(*) FROM replies r
+               WHERE r.post_id = p.id AND r.deleted_utc IS NULL) AS replies
        FROM posts p LEFT JOIN users u ON u.id = p.user_id
-       WHERE p.board_id = ?
+       WHERE p.board_id = ? AND p.deleted_utc IS NULL
        ORDER BY p.id DESC
        LIMIT ? OFFSET ?`,
     )
@@ -86,7 +88,7 @@ export function postHeaders(
 
 export function countPosts(db: Db, boardId: number): number {
   const row = db
-    .prepare('SELECT COUNT(*) AS n FROM posts WHERE board_id = ?')
+    .prepare('SELECT COUNT(*) AS n FROM posts WHERE board_id = ? AND deleted_utc IS NULL')
     .get(boardId) as { n: number };
   return row.n;
 }
@@ -97,7 +99,7 @@ export function getPost(db: Db, postId: number): PostRow | null {
       `SELECT p.id, p.board_id, p.user_id, p.subject, p.body, p.created_utc,
               COALESCE(u.handle, '(former caller)') AS author
        FROM posts p LEFT JOIN users u ON u.id = p.user_id
-       WHERE p.id = ?`,
+       WHERE p.id = ? AND p.deleted_utc IS NULL`,
     )
     .get(postId) as PostRow | undefined;
   return row ?? null;
@@ -121,7 +123,7 @@ export function fetchReplies(
       `SELECT r.id, r.post_id, r.user_id, r.body, r.created_utc,
               COALESCE(u.handle, '(former caller)') AS author
        FROM replies r LEFT JOIN users u ON u.id = r.user_id
-       WHERE r.post_id = ?
+       WHERE r.post_id = ? AND r.deleted_utc IS NULL
        ORDER BY r.id
        LIMIT ? OFFSET ?`,
     )
@@ -130,14 +132,14 @@ export function fetchReplies(
 
 export function countReplies(db: Db, postId: number): number {
   const row = db
-    .prepare('SELECT COUNT(*) AS n FROM replies WHERE post_id = ?')
+    .prepare('SELECT COUNT(*) AS n FROM replies WHERE post_id = ? AND deleted_utc IS NULL')
     .get(postId) as { n: number };
   return row.n;
 }
 
 export function countPostsForUser(db: Db, userId: number): number {
   const row = db
-    .prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ?')
+    .prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND deleted_utc IS NULL')
     .get(userId) as { n: number };
   return row.n;
 }

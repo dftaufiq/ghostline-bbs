@@ -63,7 +63,36 @@ CREATE TABLE IF NOT EXISTS user_best (
 );
 `;
 
-const STEPS: string[] = [STEP_1, STEP_2, STEP_3];
+// SysOp agent (module 5): moderation word list, next-login notice queue,
+// agent bookkeeping, soft-delete columns, and the tournament run tag.
+// The seeded list is deliberately mild: period-hostile slang the SysOp has
+// no patience for. Operators extend it with plain INSERTs, no code change.
+const STEP_4 = `
+CREATE TABLE IF NOT EXISTS word_list (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  word TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS sysop_pending_notices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  created_utc INTEGER NOT NULL,
+  delivered_utc INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_pending_user ON sysop_pending_notices(user_id, delivered_utc);
+CREATE TABLE IF NOT EXISTS sysop_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+ALTER TABLE posts ADD COLUMN deleted_utc INTEGER;
+ALTER TABLE replies ADD COLUMN deleted_utc INTEGER;
+ALTER TABLE door_runs ADD COLUMN tournament INTEGER NOT NULL DEFAULT 0;
+INSERT OR IGNORE INTO word_list (word) VALUES
+  ('yeet'), ('skibidi'), ('rizz'), ('poggers'), ('bruh'), ('cringe'),
+  ('noob'), ('lmao'), ('dingus'), ('jerkface'), ('buttface'), ('moron');
+`;
+
+const STEPS: string[] = [STEP_1, STEP_2, STEP_3, STEP_4];
 
 export function runMigrations(db: DatabaseSync, target: number): void {
   const current = (

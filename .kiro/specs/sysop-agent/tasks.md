@@ -2,7 +2,7 @@
 
 Tasks cite requirements. Dependencies: terminal-session (event bus, sessions, sysop_log, users.title), message-boards (posts/replies, seeded SysOp user), party-line (sysopSay), door-game (door_runs, RUN_FINISHED event).
 
-1. **Schema + word list seed** — `word_list`, `sysop_pending_notices`, `sysop_meta`, `deleted_utc` on posts/replies, `tournament` flag on `door_runs`; seeded word list in migration; board queries filter soft-deleted. [REQ-3.1, REQ-5.1]
+1. **Schema + word list seed** — `word_list`, `sysop_pending_notices`, `sysop_meta`, `deleted_utc` on posts/replies, `tournament` flag on `door_runs`; seeded word list in migration; board queries filter soft-deleted. [REQ-3.1, REQ-5.1] — DONE
 2. **Word-list matcher (pure)** — case-insensitive, word-boundary matching against SQLite-loaded list; unit tests for boundaries and case. [REQ-3.1]
 3. **Rule engine (pure)** — `decide(triggers, snapshot)` covering greet, moderate, page-response, titles, tournament tag, bulletin trigger. [REQ-1.1, REQ-2.1, REQ-3.1, REQ-5.1]
 4. **Text composition (pure)** — `compose.ts` variant pools (≥5 greetings, ≥4 page responses, ≥3 quiet-day bulletins), deterministic variant choice, `composeBulletin` from day data; `compose` determinism unit tests. [REQ-2.1, REQ-4.1, REQ-6.1]
