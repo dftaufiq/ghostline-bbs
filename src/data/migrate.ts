@@ -44,7 +44,26 @@ CREATE INDEX IF NOT EXISTS idx_posts_board ON posts(board_id, id);
 CREATE INDEX IF NOT EXISTS idx_replies_post ON replies(post_id, id);
 `;
 
-const STEPS: string[] = [STEP_1, STEP_2];
+const STEP_3 = `
+CREATE TABLE IF NOT EXISTS door_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  seed INTEGER NOT NULL,
+  score INTEGER NOT NULL,
+  turns INTEGER NOT NULL,
+  artifacts INTEGER NOT NULL,
+  outcome TEXT NOT NULL,
+  created_utc INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_door_runs_board ON door_runs(score DESC, id);
+CREATE TABLE IF NOT EXISTS user_best (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  best_score INTEGER NOT NULL,
+  run_id INTEGER NOT NULL REFERENCES door_runs(id)
+);
+`;
+
+const STEPS: string[] = [STEP_1, STEP_2, STEP_3];
 
 export function runMigrations(db: DatabaseSync, target: number): void {
   const current = (
