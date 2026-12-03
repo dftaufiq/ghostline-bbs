@@ -5,6 +5,7 @@ import { hash32 } from '../chat/announcements.js';
 import { findContentViolation } from './matcher.js';
 import { inTournamentWindow } from './tournament.js';
 import type {
+  ChampionSnap,
   ContentSnap,
   RunSnap,
   SysOpAction,
@@ -130,6 +131,12 @@ function runActions(
   return out;
 }
 
+/** Fresh plain object with exactly the four champion fields, never the input reference. */
+function copyChampion(c: ChampionSnap | null): ChampionSnap | null {
+  if (c == null) return null;
+  return { runId: c.runId, userId: c.userId, handle: c.handle, score: c.score };
+}
+
 /**
  * Map drained events (in order) and the day-rollover flag to actions.
  * Clean posts yield nothing. Titles awarded earlier in the same pass
@@ -178,7 +185,7 @@ export function decide(triggers: Triggers, snapshot: WorldSnapshot): SysOpAction
     out.push({
       kind: 'CrownChampion',
       windowKey: triggers.tournamentClose.windowKey,
-      champion: triggers.tournamentClose.champion,
+      champion: copyChampion(triggers.tournamentClose.champion),
     });
   }
   if (triggers.dayRollover !== null) {
