@@ -5,7 +5,9 @@ import type { Db } from '../data/db.js';
 import { loadWordList } from '../data/wordList.js';
 import { getMeta } from '../data/sysopMeta.js';
 import { TITLE_SEPARATOR, titledKey } from './rules.js';
-import type { ContentSnap, RunSnap, SysOpEvent, WorldSnapshot } from './types.js';
+import { dateKeyMs } from './compose.js';
+import { championOf, DAY_MS } from './tournament.js';
+import type { ChampionSnap, ContentSnap, RunSnap, SysOpEvent, WorldSnapshot } from './types.js';
 
 interface PostQ {
   id: number;
@@ -107,4 +109,21 @@ export function buildSnapshot(db: Db, events: readonly SysOpEvent[]): WorldSnaps
     }
   }
   return { words: loadWordList(db), content, runs };
+}
+
+/**
+ * Champion of one tournament window: the best run tagged `tournament`
+ * on that UTC day, ties to the earliest run id. Null if nobody entered.
+ */
+export function championForWindow(db: Db, windowKey: string): ChampionSnap | null {
+  const start = dateKeyMs(windowKey);
+  if (start === null) return null;
+  const rows = db
+    .prepare(
+      `SELECT r.id AS runId, r.user_id AS userId, u.handle AS handle, r.score AS score
+       FROM door_runs r JOIN users u ON u.id = r.user_id
+       WHERE r.tournament = 1 AND r.created_utc >= ? AND r.created_utc < ?`,
+    )
+    .all(start, start + DAY_MS) as unknown as ChampionSnap[];
+  return championOf(rows);
 }

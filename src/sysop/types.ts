@@ -26,10 +26,21 @@ export type SysOpEvent =
       atMs: number;
     };
 
+export interface ChampionSnap {
+  runId: number;
+  userId: number;
+  handle: string;
+  score: number;
+}
+
 export interface Triggers {
   events: SysOpEvent[];
   /** Date key (YYYY-MM-DD, UTC) of the day to summarize, when the day rolled over. */
   dayRollover: string | null;
+  /** Window key (the Saturday's date) when the tournament should be announced open. */
+  tournamentOpen?: string | null;
+  /** A window that just closed, with its champion (null: nobody entered). */
+  tournamentClose?: { windowKey: string; champion: ChampionSnap | null } | null;
 }
 
 /** Stored text the moderation rule may inspect. Replies have no subject. */
@@ -86,4 +97,6 @@ export type SysOpAction =
     }
   | { kind: 'TagTournament'; runId: number }
   | { kind: 'RespondToPage'; handle: string; variant: number }
+  | { kind: 'OpenTournament'; windowKey: string }
+  | { kind: 'CrownChampion'; windowKey: string; champion: ChampionSnap | null }
   | { kind: 'PostBulletin'; dateKey: string };

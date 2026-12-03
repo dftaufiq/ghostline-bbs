@@ -122,6 +122,10 @@ export interface DayData {
   postsByBoard: { board: string; count: number }[];
   newCallers: number;
   topScores: { handle: string; score: number }[];
+  /** The bulletin goes out on a tournament Saturday: announce it. */
+  tournamentToday?: boolean;
+  /** The summarized day was a tournament Saturday: its champion, or null if nobody entered. */
+  tournamentResult?: { handle: string; score: number } | null;
 }
 
 /** Parse YYYY-MM-DD to UTC midnight ms, or null if it is not a real date. */
@@ -184,8 +188,10 @@ export function composeBulletinBody(day: DayData): string {
     .slice(0, 3)
     .map((s) => ({ handle: cleanName(s?.handle) || 'a caller', score: cleanCount(s?.score) }));
 
+  const tournament = tournamentParagraphs(day);
+
   if (posts === 0 && callers === 0 && scores.length === 0) {
-    return `${paragraphs([pick(QUIET_POOL, seed)])}\n\n${SIGNOFF}`;
+    return `${paragraphs([pick(QUIET_POOL, seed), ...tournament])}\n\n${SIGNOFF}`;
   }
 
   const paras = [pick(OPENER_POOL, seed).replaceAll('{d}', date)];
@@ -207,7 +213,60 @@ export function composeBulletinBody(day: DayData): string {
       ? 'Nobody braved the Crypt of the Dead Modem.'
       : 'Top door scores: ' + scores.map((s, i) => `${i + 1}. ${s.handle} ${s.score}`).join(', ') + '.',
   );
+  paras.push(...tournament);
   return `${paragraphs(paras)}\n\n${SIGNOFF}`;
+}
+
+function tournamentParagraphs(day: DayData): string[] {
+  const out: string[] = [];
+  if (day.tournamentResult !== undefined) {
+    out.push(
+      day.tournamentResult === null
+        ? 'The Saturday tournament closed without a single entrant. The Crypt kept its own counsel.'
+        : `The Saturday tournament closed with ${cleanName(day.tournamentResult.handle) || 'a caller'} ` +
+            `on top at ${cleanCount(day.tournamentResult.score)} points.`,
+    );
+  }
+  if (day.tournamentToday === true) {
+    out.push(
+      'Today is Saturday, and the Crypt holds its tournament until midnight UTC. ' +
+        'Runs entered today are tagged. The best score takes the crown.',
+    );
+  }
+  return out;
+}
+
+// -------------------------------------------------------------- tournaments
+
+/** Party-line lines. Each stays short enough to sit beside the SysOp tag. */
+export function composeTournamentOpen(): string {
+  return 'Saturday tournament is open. Enter the Crypt before midnight UTC.';
+}
+
+export function composeChampionLines(handle: string, score: number): string {
+  return [
+    `Tournament closed. The champion is ${cleanName(handle) || 'a caller'}.`,
+    `${cleanCount(score)} points. The crown is theirs, such as it is.`,
+  ].join('\n');
+}
+
+export function composeNoEntrants(): string {
+  return 'Tournament closed. Nobody entered. The Crypt is unimpressed.';
+}
+
+/** The crowning addendum posted to General after a window closes. */
+export function composeCrowningPost(
+  windowKey: string,
+  champion: { handle: string; score: number },
+): string {
+  const ms = dateKeyMs(windowKey);
+  const header = renderHeader('CHAMPION', ms ?? Number.NaN);
+  const prose = paragraphs([
+    `The Saturday tournament of ${bbsDate(windowKey)} is closed, and the ledger is sealed.`,
+    `${cleanName(champion.handle) || 'A caller'} took the Crypt with ${cleanCount(champion.score)} ` +
+      'points. The crown is theirs until the next Saturday. Make them earn it back.',
+  ]);
+  return `${header.join('\n')}\n\n${prose}\n\n${SIGNOFF}`;
 }
 
 /**

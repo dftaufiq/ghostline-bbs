@@ -9,9 +9,11 @@ import { off, on } from '../events.js';
 import type { Events } from '../types.js';
 import { bbsDate } from './compose.js';
 import { decide } from './rules.js';
+import { championForWindow } from './snapshot.js';
 import { buildSnapshot } from './snapshot.js';
+import { lastClosedWindowKey, openWindowKey } from './tournament.js';
 import { SysOpTools, type DeliveryLike, type LineLike } from './tools.js';
-import type { SysOpAction, SysOpEvent } from './types.js';
+import type { SysOpAction, SysOpEvent, Triggers } from './types.js';
 
 export const DEFAULT_TICK_MS = 10_000;
 export const MIN_TICK_MS = 1_000;
@@ -19,6 +21,8 @@ export const DEFAULT_BULLETIN_HOUR_UTC = 2;
 /** The agent never holds more than this many undrained events. */
 const MAX_QUEUE = 5_000;
 const DAY_MS = 86_400_000;
+const TOURNAMENT_OPENED_KEY = 'tournament_opened';
+const TOURNAMENT_CROWNED_KEY = 'tournament_crowned';
 
 export const RATTLE_LINE = "Something rattled in the walls. I'll look into it.";
 
@@ -150,11 +154,23 @@ export class SysOpAgent {
     try {
       const events = this.queue;
       this.queue = [];
-      const dayRollover = this.dueBulletin();
-      if (events.length === 0 && dayRollover === null) return;
+      const triggers: Triggers = {
+        events,
+        dayRollover: this.dueBulletin(),
+        ...this.dueTournament(),
+      };
+      const dayRollover = triggers.dayRollover;
+      if (
+        events.length === 0 &&
+        dayRollover === null &&
+        triggers.tournamentOpen == null &&
+        triggers.tournamentClose == null
+      ) {
+        return;
+      }
       let actions: SysOpAction[];
       try {
-        actions = decide({ events, dayRollover }, buildSnapshot(this.db, events));
+        actions = decide(triggers, buildSnapshot(this.db, events));
       } catch (err) {
         this.rattle(err);
         // The bulletin is still owed; the rest of this drain is lost.
@@ -204,6 +220,35 @@ export class SysOpAgent {
     } catch {
       // The log is already swallowing its own failures; nothing more to do.
     }
+  }
+
+  /**
+   * Tournament announcements owed this tick. Each window is opened once
+   * and crowned once; the mark is written before the announcement, so a
+   * failure costs one announcement and never loops. A fresh database
+   * starts its books at the last closed window instead of crowning history.
+   */
+  private dueTournament(): Pick<Triggers, 'tournamentOpen' | 'tournamentClose'> {
+    const now = this.now();
+    const out: Pick<Triggers, 'tournamentOpen' | 'tournamentClose'> = {};
+
+    const openKey = openWindowKey(now);
+    if (openKey !== null && getMeta(this.db, TOURNAMENT_OPENED_KEY) !== openKey) {
+      setMeta(this.db, TOURNAMENT_OPENED_KEY, openKey);
+      out.tournamentOpen = openKey;
+    }
+
+    const closed = lastClosedWindowKey(now);
+    if (closed !== null) {
+      const crowned = getMeta(this.db, TOURNAMENT_CROWNED_KEY);
+      if (crowned === null) {
+        setMeta(this.db, TOURNAMENT_CROWNED_KEY, closed);
+      } else if (crowned < closed) {
+        setMeta(this.db, TOURNAMENT_CROWNED_KEY, closed);
+        out.tournamentClose = { windowKey: closed, champion: championForWindow(this.db, closed) };
+      }
+    }
+    return out;
   }
 
   /**

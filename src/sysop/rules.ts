@@ -3,6 +3,7 @@
 // database, no randomness. Same inputs, same actions, always.
 import { hash32 } from '../chat/announcements.js';
 import { findContentViolation } from './matcher.js';
+import { inTournamentWindow } from './tournament.js';
 import type {
   ContentSnap,
   RunSnap,
@@ -12,15 +13,7 @@ import type {
   WorldSnapshot,
 } from './types.js';
 
-/** Tournament window: Saturday, 00:00 through 23:59 UTC (REQ-5.1). */
-export const TOURNAMENT_WEEKDAY_UTC = 6;
-
-export function inTournamentWindow(ms: number): boolean {
-  if (!Number.isFinite(ms)) return false;
-  const d = new Date(ms);
-  if (Number.isNaN(d.getTime())) return false;
-  return d.getUTCDay() === TOURNAMENT_WEEKDAY_UTC;
-}
+export { inTournamentWindow, TOURNAMENT_WEEKDAY_UTC } from './tournament.js';
 
 /** users.title holds every title held, joined with this separator. */
 export const TITLE_SEPARATOR = ' / ';
@@ -177,6 +170,16 @@ export function decide(triggers: Triggers, snapshot: WorldSnapshot): SysOpAction
         out.push(...runActions(ev, snapshot, awarded, titledRuns));
         break;
     }
+  }
+  if (typeof triggers.tournamentOpen === 'string') {
+    out.push({ kind: 'OpenTournament', windowKey: triggers.tournamentOpen });
+  }
+  if (triggers.tournamentClose != null) {
+    out.push({
+      kind: 'CrownChampion',
+      windowKey: triggers.tournamentClose.windowKey,
+      champion: triggers.tournamentClose.champion,
+    });
   }
   if (triggers.dayRollover !== null) {
     out.push({ kind: 'PostBulletin', dateKey: triggers.dayRollover });

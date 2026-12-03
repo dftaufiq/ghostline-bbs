@@ -2,6 +2,8 @@
 // Everything is read from SQLite for one UTC day; nothing is cached.
 import type { Db } from './db.js';
 import { dateKeyMs, type DayData } from '../sysop/compose.js';
+import { championForWindow } from '../sysop/snapshot.js';
+import { inTournamentWindow } from '../sysop/tournament.js';
 
 const DAY_MS = 86_400_000;
 
@@ -38,5 +40,12 @@ export function loadDayData(db: Db, dateKey: string): DayData {
     )
     .all(start, end) as { handle: string; score: number }[];
 
-  return { dateKey, postsByBoard, newCallers: callers.n, topScores };
+  const day: DayData = { dateKey, postsByBoard, newCallers: callers.n, topScores };
+  // The bulletin posts the day after the day it summarizes.
+  if (inTournamentWindow(end)) day.tournamentToday = true;
+  if (inTournamentWindow(start)) {
+    const c = championForWindow(db, dateKey);
+    day.tournamentResult = c === null ? null : { handle: c.handle, score: c.score };
+  }
+  return day;
 }

@@ -4,7 +4,7 @@
 // the same execution. A failed log write is swallowed by appendLog and
 // never undoes the action.
 import type { Db } from '../data/db.js';
-import { findBoard, insertPost } from '../data/boards.js';
+import { insertPost } from '../data/boards.js';
 import { loadDayData } from '../data/dayData.js';
 import { enqueueNotice } from '../data/pendingNotices.js';
 import { getMeta, LAST_BULLETIN_KEY, setMeta } from '../data/sysopMeta.js';
@@ -13,10 +13,14 @@ import { ensureSysopUser } from '../data/users.js';
 import {
   bbsDate,
   composeBulletin,
+  composeChampionLines,
+  composeCrowningPost,
   composeGreeting,
   composeModerationNotice,
+  composeNoEntrants,
   composePageResponse,
   composeTitleNotice,
+  composeTournamentOpen,
 } from './compose.js';
 import { TITLE_SEPARATOR, titledKey } from './rules.js';
 import type { SysOpAction } from './types.js';
@@ -64,6 +68,10 @@ export class SysOpTools {
         return this.tagTournament(action);
       case 'RespondToPage':
         return this.respondToPage(action);
+      case 'OpenTournament':
+        return this.openTournament();
+      case 'CrownChampion':
+        return this.crownChampion(action);
       case 'PostBulletin':
         this.postBulletin(action);
         return;
@@ -154,8 +162,48 @@ export class SysOpTools {
 
   /** Say something on the party line, attributed to the SysOp, and log it. */
   announce(text: string, kind = 'ANNOUNCE', detail = 'I said a few words on the party line.'): void {
-    this.deps.line.sysopSay(text);
+    for (const line of text.split('\n')) this.deps.line.sysopSay(line);
     appendLog(kind, detail, this.deps.db);
+  }
+
+  openTournament(): void {
+    this.announce(
+      composeTournamentOpen(),
+      'TOURNAMENT',
+      'I declared the Saturday tournament open. The Crypt takes entrants until midnight.',
+    );
+  }
+
+  /** Announce the champion on the line, then post the crowning addendum to General. */
+  crownChampion(a: Act<'CrownChampion'>): void {
+    const { db } = this.deps;
+    const c = a.champion;
+    if (c === null) {
+      this.announce(composeNoEntrants(), 'TOURNAMENT', 'The tournament closed with no entrants.');
+      return;
+    }
+    this.announce(
+      composeChampionLines(c.handle, c.score),
+      'TOURNAMENT',
+      `${c.handle} was crowned champion of the Saturday tournament with ${c.score} points.`,
+    );
+    const generalId = this.generalId();
+    const sysop = ensureSysopUser(db);
+    insertPost(
+      db,
+      generalId,
+      sysop.id,
+      `Tournament results for ${bbsDate(a.windowKey)}`,
+      composeCrowningPost(a.windowKey, { handle: c.handle, score: c.score }),
+    );
+  }
+
+  private generalId(): number {
+    const general = this.deps.db.prepare('SELECT id FROM boards WHERE name = ?').get(GENERAL) as
+      | { id: number }
+      | undefined;
+    if (general === undefined) throw new Error('General is missing from the board list');
+    return general.id;
   }
 
   respondToPage(a: Act<'RespondToPage'>): void {
@@ -178,18 +226,13 @@ export class SysOpTools {
    */
   postBulletin(a: Act<'PostBulletin'>): number {
     const { db } = this.deps;
-    const general = (db.prepare('SELECT id FROM boards WHERE name = ?').get(GENERAL) as
-      | { id: number }
-      | undefined) ?? null;
-    if (general === null || findBoard(db, general.id) === null) {
-      throw new Error('General is missing from the board list');
-    }
+    const generalId = this.generalId();
     const sysop = ensureSysopUser(db);
     const text = composeBulletin(loadDayData(db, a.dateKey));
     let postId: number;
     db.exec('BEGIN');
     try {
-      postId = insertPost(db, general.id, sysop.id, `Bulletin for ${bbsDate(a.dateKey)}`, text);
+      postId = insertPost(db, generalId, sysop.id, `Bulletin for ${bbsDate(a.dateKey)}`, text);
       setMeta(db, LAST_BULLETIN_KEY, a.dateKey);
       db.exec('COMMIT');
     } catch (err) {
