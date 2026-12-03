@@ -10,7 +10,8 @@ import { emit } from '../events.js';
 
 /** What the registry needs from a connection that holds a session. */
 export interface SessionSocket {
-  write(text: string): void;
+  /** False when the text could not reach the wire (closed or erroring socket). */
+  write(text: string): boolean | void;
   /** Force the wire closed (takeover by a newer connection). */
   terminate(reason: string): void;
 }
@@ -168,8 +169,7 @@ export class SessionRegistry {
     const entry = this.entries.get(handle.toLowerCase());
     if (entry === undefined || entry.conn === null) return false;
     try {
-      entry.conn.write(`\n${text}\n\n`);
-      return true;
+      return entry.conn.write(`\n${text}\n\n`) !== false;
     } catch {
       return false;
     }

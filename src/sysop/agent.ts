@@ -21,6 +21,8 @@ export const MIN_TICK_MS = 1_000;
 export const DEFAULT_BULLETIN_HOUR_UTC = 2;
 /** The agent never holds more than this many undrained events. */
 const MAX_QUEUE = 5_000;
+/** Total time one async tick may spend waiting on the reworder. */
+export const REWORD_BUDGET_MS = 10_000;
 const DAY_MS = 86_400_000;
 const TOURNAMENT_OPENED_KEY = 'tournament_opened';
 const TOURNAMENT_CROWNED_KEY = 'tournament_crowned';
@@ -81,6 +83,8 @@ export class SysOpAgent {
   private bulletinNow: boolean;
   private readonly reworder: Reworder;
   private asyncBusy = false;
+  /** Set by stop(): an in-flight async tick must not touch the database after it. */
+  private stopped = false;
 
   private queue: SysOpEvent[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -125,6 +129,7 @@ export class SysOpAgent {
   /** Subscribe to the bus, take a first tick now, then tick on the interval. */
   start(): void {
     if (this.timer !== null) return;
+    this.stopped = false;
     on('USER_JOINED', this.onJoined);
     on('POST_CREATED', this.onPost);
     on('REPLY_CREATED', this.onReply);
@@ -136,6 +141,7 @@ export class SysOpAgent {
   }
 
   stop(): void {
+    this.stopped = true;
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -176,10 +182,22 @@ export class SysOpAgent {
     if (this.asyncBusy) return; // the previous tick is still talking; events wait their turn
     this.asyncBusy = true;
     try {
-      for (const action of this.plan()) {
+      // Actions that are never reworded (moderation, titles, tournament)
+      // run first, in their original order, so a slow endpoint cannot hold
+      // them back. Rewording then shares one budget per tick.
+      const plan = this.plan();
+      const plain = plan.filter((a) => this.tools.rewordable(a) === null);
+      const wordy = plan.filter((a) => this.tools.rewordable(a) !== null);
+      for (const action of plain) {
+        if (this.stopped) break;
+        this.run(action);
+      }
+      const deadline = Date.now() + REWORD_BUDGET_MS;
+      for (const action of wordy) {
+        if (this.stopped) break;
         let reworded: string | undefined;
         try {
-          const r = this.reworder.enabled ? this.tools.rewordable(action) : null;
+          const r = Date.now() < deadline ? this.tools.rewordable(action) : null;
           if (r !== null) {
             const out = await this.reworder.reword(r.text, r.kind);
             if (out !== r.text) reworded = out;
@@ -187,6 +205,7 @@ export class SysOpAgent {
         } catch {
           reworded = undefined;
         }
+        if (this.stopped) break; // stop() landed while the reworder was talking
         this.run(action, reworded);
       }
     } catch (err) {
@@ -232,6 +251,11 @@ export class SysOpAgent {
 
   private run(action: SysOpAction, reworded?: string): void {
     try {
+      // Crown from the ledger as it stands now, after this tick's TagTournament
+      // actions have run, so a run drained in the same tick still counts.
+      if (action.kind === 'CrownChampion') {
+        action = { ...action, champion: championForWindow(this.db, action.windowKey) };
+      }
       this.tools.execute(action, reworded);
       if (action.kind === 'PostBulletin') {
         this.retry = null;

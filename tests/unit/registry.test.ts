@@ -19,7 +19,9 @@ function fakeSocket() {
     terminated: null,
   };
   const sock: SessionSocket = {
-    write: (t) => s.sent.push(t),
+    write: (t) => {
+      s.sent.push(t);
+    },
     terminate: (r) => {
       s.terminated = r;
     },

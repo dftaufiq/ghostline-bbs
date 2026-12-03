@@ -3,7 +3,7 @@ import { C, hr } from '../util/ansi.js';
 import { recentLog } from '../data/sysopLog.js';
 import { getDb } from '../data/db.js';
 import { countPostsForUser } from '../data/boards.js';
-import { fmtBbsDate } from '../util/render.js';
+import { fmtBbsDate, stripAnsi } from '../util/render.js';
 import type { Screen, ScreenCtx } from './screen.js';
 import { IN_WORLD_ERROR } from './screen.js';
 import { LOG_VIEW_LIMIT, renderLogView } from '../sysop/logView.js';
@@ -19,11 +19,25 @@ function backGate(input: string, ctx: ScreenCtx): boolean {
   return false;
 }
 
+/** The caller's awarded titles (users.title), or null if none or unreadable. */
+function titleFor(userId: number): string | null {
+  try {
+    const row = getDb().prepare('SELECT title FROM users WHERE id = ?').get(userId) as
+      | { title: string | null }
+      | undefined;
+    const t = row?.title ?? '';
+    return t.length > 0 ? stripAnsi(t) : null;
+  } catch {
+    return null;
+  }
+}
+
 export const loginInfoScreen: Screen = {
   id: 'login-info',
   render(session: Session) {
     const joined = fmtBbsDate(session.connectedAt);
     const posts = countPostsForUser(getDb(), session.userId);
+    const title = titleFor(session.userId);
     return [
       hr('='),
       `${C.bright}LOGIN INFO${C.reset}`,
@@ -31,6 +45,7 @@ export const loginInfoScreen: Screen = {
       `Handle       ${session.handle}`,
       `Since        ${joined} (this call)`,
       `Posts        ${posts}`,
+      ...(title === null ? [] : [`Title        ${title}`]),
       `Billing      ${C.dim}the board forgives you${C.reset}`,
       '',
       `${C.dim}Press Enter or MENU to return.${C.reset} `,

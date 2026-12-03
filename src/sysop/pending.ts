@@ -6,23 +6,27 @@ import { claimNotice, releaseNotice, undeliveredFor } from '../data/pendingNotic
 
 /**
  * Hand each undelivered notice to `write`, oldest first, marking it
- * delivered exactly once. If a write throws, that notice goes back in the
+ * delivered exactly once. If a write throws or reports false, that notice goes back in the
  * queue and delivery stops; later notices wait for the next login. Never
  * throws into the login flow. Returns how many were delivered.
  */
 export function deliverPendingNotices(
   db: Db,
   userId: number,
-  write: (text: string) => void,
+  write: (text: string) => boolean | void,
   now: () => number = () => Date.now(),
 ): number {
   let delivered = 0;
   try {
     for (const notice of undeliveredFor(db, userId)) {
       if (!claimNotice(db, notice.id, now())) continue; // someone else has it
+      let ok = false;
       try {
-        write(`\n${notice.text}\n\n`);
+        ok = write(`\n${notice.text}\n\n`) !== false;
       } catch {
+        ok = false;
+      }
+      if (!ok) {
         releaseNotice(db, notice.id);
         break;
       }

@@ -14,7 +14,7 @@ function setup() {
   const b = createUser(db, 'bravo', 'pw');
   assert.ok(a !== null && b !== null);
   const written: string[] = [];
-  return { db, a: a.id, b: b.id, written, write: (t: string) => written.push(t) };
+  return { db, a: a.id, b: b.id, written, write: (t: string) => { written.push(t); } };
 }
 
 const delivered = (db: ReturnType<typeof setup>['db']) =>

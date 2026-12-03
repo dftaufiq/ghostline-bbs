@@ -36,6 +36,14 @@ export interface LlmConfig {
   key: string | null;
 }
 
+/** A bearer key may travel over https, or over http only to this machine. */
+function isSafeForKey(api: string): boolean {
+  const u = new URL(api);
+  if (u.protocol === 'https:') return true;
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '::1' || /^127\.\d+\.\d+\.\d+$/.test(host);
+}
+
 /** Enabled only by SYSOP_LLM_ENABLED=1 plus an http(s) SYSOP_LLM_API. */
 export function llmConfigFromEnv(env: NodeJS.ProcessEnv = process.env): LlmConfig | null {
   if (env.SYSOP_LLM_ENABLED !== '1') return null;
@@ -54,6 +62,10 @@ export function llmConfigFromEnv(env: NodeJS.ProcessEnv = process.env): LlmConfi
     } catch {
       key = null; // no key: fine for local endpoints; the endpoint will say if not
     }
+  }
+  if (key !== null && !isSafeForKey(api)) {
+    console.warn('[sysop-agent] LLM key ignored: refusing to send it over plain http to a non-loopback host.');
+    key = null;
   }
   const model = env.SYSOP_LLM_MODEL?.trim();
   return { api, model: model !== undefined && model.length > 0 ? model : 'default', key };

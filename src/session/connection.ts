@@ -53,12 +53,14 @@ export class Connection implements SessionRegistrySessionSocket {
 
   // SessionRegistry.SessionSocket surface ---------------------------------
 
-  write(text: string): void {
-    if (this.closed) return;
+  write(text: string): boolean {
+    if (this.closed) return false;
     try {
       this.socket.send(encodeOut(text));
+      return true;
     } catch {
       // The socket is already gone; nothing to say and no one listening.
+      return false;
     }
   }
 
