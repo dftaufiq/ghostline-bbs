@@ -4,7 +4,7 @@
 // test can raise the real thing on an ephemeral port.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, type WebSocket, type WebSocketServer as WsServer } from 'ws';
 import { getDb } from './data/db.js';
@@ -15,9 +15,12 @@ import { partyLineLifecycle } from './chat/lifecycle.js';
 import { getPartyLine } from './chat/partyLine.js';
 import { SysOpAgent, agentEnvOptions } from './sysop/agent.js';
 import { createReworder } from './sysop/llm.js';
+import { initCatalogue } from './files/catalogue.js';
+import { handleFileRequest } from './files/route.js';
 import type { SessionLifecycle } from './types.js';
 
 const PUBLIC_DIR = 'public';
+const FILES_DIR = resolve(PUBLIC_DIR, 'files');
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -64,6 +67,7 @@ export interface ServerOptions {
 export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   // Open (and seed) storage before we accept a single caller.
   getDb();
+  initCatalogue(FILES_DIR);
 
   const registry = opts.registry ?? new SessionRegistry({ lifecycle });
 
@@ -79,6 +83,7 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
 
   const http = createServer((req, res) => {
     try {
+      if (handleFileRequest(req, res, FILES_DIR)) return;
       serveStatic(req, res);
     } catch {
       res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
