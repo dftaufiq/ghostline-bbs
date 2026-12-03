@@ -25,6 +25,11 @@ export function inTournamentWindow(ms: number): boolean {
 /** users.title holds every title held, joined with this separator. */
 export const TITLE_SEPARATOR = ' / ';
 
+/** sysop_meta key recording that a run has already earned its title. */
+export function titledKey(runId: number): string {
+  return `titled_run:${runId}`;
+}
+
 export interface TitleRule {
   title: string;
   citation: string;
@@ -103,6 +108,7 @@ function runActions(
   ev: Extract<SysOpEvent, { kind: 'RUN_FINISHED' }>,
   snap: WorldSnapshot,
   awarded: Map<number, Set<string>>,
+  titledRuns: Set<number>,
 ): SysOpAction[] {
   const run = snap.runs.find((r) => r.runId === ev.runId);
   if (run === undefined) return [];
@@ -110,11 +116,14 @@ function runActions(
   if (inTournamentWindow(run.createdUtc)) {
     out.push({ kind: 'TagTournament', runId: run.runId });
   }
+  // One run, one title at most, however many times its event arrives.
+  if (run.titled || titledRuns.has(run.runId)) return out;
   const held = awarded.get(run.userId) ?? new Set<string>();
   for (const t of run.titlesHeld) held.add(t);
   const rule = TITLE_RULES.find((r) => !held.has(r.title) && r.earned(run));
   if (rule !== undefined) {
     held.add(rule.title);
+    titledRuns.add(run.runId);
     awarded.set(run.userId, held);
     out.push({
       kind: 'AwardTitle',
@@ -136,6 +145,7 @@ function runActions(
 export function decide(triggers: Triggers, snapshot: WorldSnapshot): SysOpAction[] {
   const out: SysOpAction[] = [];
   const awarded = new Map<number, Set<string>>();
+  const titledRuns = new Set<number>();
   for (const ev of triggers.events) {
     switch (ev.kind) {
       case 'USER_JOINED':
@@ -164,7 +174,7 @@ export function decide(triggers: Triggers, snapshot: WorldSnapshot): SysOpAction
         });
         break;
       case 'RUN_FINISHED':
-        out.push(...runActions(ev, snapshot, awarded));
+        out.push(...runActions(ev, snapshot, awarded, titledRuns));
         break;
     }
   }

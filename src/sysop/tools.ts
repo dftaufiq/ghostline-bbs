@@ -7,7 +7,7 @@ import type { Db } from '../data/db.js';
 import { findBoard, insertPost } from '../data/boards.js';
 import { loadDayData } from '../data/dayData.js';
 import { enqueueNotice } from '../data/pendingNotices.js';
-import { LAST_BULLETIN_KEY, setMeta } from '../data/sysopMeta.js';
+import { getMeta, LAST_BULLETIN_KEY, setMeta } from '../data/sysopMeta.js';
 import { appendLog } from '../data/sysopLog.js';
 import { ensureSysopUser } from '../data/users.js';
 import {
@@ -18,7 +18,7 @@ import {
   composePageResponse,
   composeTitleNotice,
 } from './compose.js';
-import { TITLE_SEPARATOR } from './rules.js';
+import { TITLE_SEPARATOR, titledKey } from './rules.js';
 import type { SysOpAction } from './types.js';
 
 type Act<K extends SysOpAction['kind']> = Extract<SysOpAction, { kind: K }>;
@@ -117,10 +117,19 @@ export class SysOpTools {
       | { title: string | null }
       | undefined;
     if (row === undefined) return;
+    if (getMeta(db, titledKey(a.runId)) !== null) return; // this run has had its title
     const held = (row.title ?? '').split(TITLE_SEPARATOR).filter((t) => t.length > 0);
     if (held.includes(a.title)) return; // never awarded twice
     const next = [...held, a.title].join(TITLE_SEPARATOR);
-    db.prepare('UPDATE users SET title = ? WHERE id = ?').run(next, a.userId);
+    db.exec('BEGIN');
+    try {
+      db.prepare('UPDATE users SET title = ? WHERE id = ?').run(next, a.userId);
+      setMeta(db, titledKey(a.runId), String(a.userId));
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
     try {
       this.notify(a.userId, a.handle, composeTitleNotice(a.handle, a.title, a.citation));
     } catch {

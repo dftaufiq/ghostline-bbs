@@ -23,6 +23,7 @@ function run(over: Partial<RunSnap> = {}): RunSnap {
     createdUtc: AT,
     escapesThrough: 1,
     titlesHeld: [],
+    titled: false,
     ...over,
   };
 }
@@ -130,6 +131,14 @@ test('titles: at most one per run, no re-award, next best when held', () => {
     ],
   });
   assert.deepEqual(decide(trig([finished(1)]), { ...EMPTY, runs: [all] }), []);
+});
+
+test('one run earns one title even if its event arrives twice', () => {
+  const r = run({ score: 500, escapesThrough: 3 });
+  const twice = decide(trig([finished(1), finished(1)]), { ...EMPTY, runs: [r] });
+  assert.equal(twice.filter((a) => a.kind === 'AwardTitle').length, 1);
+  const done = decide(trig([finished(1)]), { ...EMPTY, runs: [{ ...r, titled: true }] });
+  assert.equal(done.filter((a) => a.kind === 'AwardTitle').length, 0);
 });
 
 test('two runs by one caller in a pass never award the same title twice', () => {

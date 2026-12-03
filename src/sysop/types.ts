@@ -55,6 +55,8 @@ export interface RunSnap {
   escapesThrough: number;
   /** Titles the caller held before this decision pass. */
   titlesHeld: string[];
+  /** True once this run has already earned its one title. */
+  titled: boolean;
 }
 
 export interface WorldSnapshot {

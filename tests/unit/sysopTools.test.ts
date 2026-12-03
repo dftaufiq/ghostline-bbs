@@ -98,9 +98,12 @@ test('awardTitle: appends to users.title, notifies, logs the citation; never twi
   const s = setup(['nightowl']);
   const act = (title: string) =>
     s.tools.execute({ kind: 'AwardTitle', userId: s.userId, handle: 'nightowl', runId: 1, title, citation: 'for valor' });
+  const as = (runId: number, title: string) =>
+    s.tools.execute({ kind: 'AwardTitle', userId: s.userId, handle: 'nightowl', runId, title, citation: 'for valor' });
   act('Tenured Revenant');
   act('Tenured Revenant');
-  act('Associate Grave Auditor');
+  as(2, 'Associate Grave Auditor');
+  as(2, 'Provisional Survivor, Form 1-A'); // same run again: refused
   const row = s.db.prepare('SELECT title FROM users WHERE id = ?').get(s.userId) as { title: string };
   assert.equal(row.title, 'Tenured Revenant / Associate Grave Auditor');
   assert.equal(s.sent.length, 2);
