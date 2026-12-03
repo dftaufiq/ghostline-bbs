@@ -78,3 +78,16 @@ export function pageSysop(handle: string, message: string, deps: PagerDeps = {})
 
 export const PAGE_ACK =
   'Page received. The SysOp has been disturbed. He does not mind. Much.';
+
+/**
+ * Bind /page to one session: the limiter is created once here and
+ * lives and dies with the session (no DB). Hand the result to
+ * SlashEnv.page.
+ */
+export function makeSessionPage(
+  handle: string,
+  deps: PagerDeps = {},
+): (message: string) => PageOutcome {
+  const limiter = deps.limiter ?? new PageRateLimiter(PAGE_LIMIT, PAGE_WINDOW_MS, deps.clock);
+  return (message) => pageSysop(handle, message, { ...deps, limiter });
+}

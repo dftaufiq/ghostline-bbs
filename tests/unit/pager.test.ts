@@ -9,7 +9,9 @@ import {
   PAGE_WINDOW_MS,
   pageSysop,
   PAGE_ACK,
+  makeSessionPage,
 } from '../../src/chat/pager.js';
+import { executeSlash, parseSlash, type SlashEnv } from '../../src/chat/commands.js';
 import { on } from '../../src/events.js';
 import { recentLog, appendLog, type LogLine } from '../../src/data/sysopLog.js';
 import { getDb } from '../../src/data/db.js';
@@ -126,4 +128,63 @@ test('the sixth page in a minute is limited: no log, no event', () => {
 test('PAGE_ACK is in-world and in voice', () => {
   assert.match(PAGE_ACK, /Page received/);
   assert.ok(!PAGE_ACK.includes('error'), 'no system voice');
+});
+
+/** Executor wired to a per-session page, as ChatScreen will do. */
+function sessionEnv(handle: string, clock: FakeClock): { env: SlashEnv; replies: string[] } {
+  const replies: string[] = [];
+  return {
+    replies,
+    env: {
+      handle,
+      reply: (t) => replies.push(t),
+      broadcast: () => {},
+      whoLines: () => [],
+      page: makeSessionPage(handle, { clock }),
+    },
+  };
+}
+
+test('executor: /page <msg> acks in-world, logs and raises the event', () => {
+  const clock = new FakeClock();
+  const { env, replies } = sessionEnv('Wraith', clock);
+  const seen: string[] = [];
+  on('PAGE_SYSOP', (p) => seen.push(p.handle));
+  assert.equal(executeSlash(parseSlash('/page modem on fire'), env), 'handled');
+  assert.deepEqual(replies, [PAGE_ACK]);
+  assert.equal(seen.at(-1), 'Wraith');
+  assert.ok(recentLog(500, getDb()).some((l) => l.detail.includes('Wraith paged: modem on fire')));
+});
+
+test('executor: bare /page gives usage, no log, no event', () => {
+  const clock = new FakeClock();
+  const { env, replies } = sessionEnv('Hollow', clock);
+  let events = 0;
+  on('PAGE_SYSOP', (p) => {
+    if (p.handle === 'Hollow') events += 1;
+  });
+  executeSlash(parseSlash('/page'), env);
+  assert.equal(replies.length, 1);
+  assert.match(replies[0] ?? '', /needs a message/);
+  assert.equal(events, 0);
+  assert.ok(!recentLog(500, getDb()).some((l) => l.detail.includes('Hollow paged')));
+});
+
+test('executor: sixth /page in 60s is a dry decline, then window expiry restores it', () => {
+  const clock = new FakeClock();
+  const { env, replies } = sessionEnv('Cinder', clock);
+  let events = 0;
+  on('PAGE_SYSOP', (p) => {
+    if (p.handle === 'Cinder') events += 1;
+  });
+  for (let i = 0; i < 5; i += 1) executeSlash(parseSlash(`/page ping ${i}`), env);
+  assert.equal(events, 5);
+  executeSlash(parseSlash('/page ping six'), env);
+  assert.match(replies.at(-1) ?? '', /first five times/);
+  assert.equal(events, 5);
+  assert.ok(!recentLog(500, getDb()).some((l) => l.detail.includes('ping six')));
+  clock.advance(PAGE_WINDOW_MS + 1);
+  executeSlash(parseSlash('/page ping seven'), env);
+  assert.equal(replies.at(-1), PAGE_ACK);
+  assert.equal(events, 6);
 });
