@@ -12,6 +12,9 @@ import { appendLog } from './data/sysopLog.js';
 import { acceptConnection, type Connection } from './session/connection.js';
 import { SessionRegistry } from './session/registry.js';
 import { partyLineLifecycle } from './chat/lifecycle.js';
+import { getPartyLine } from './chat/partyLine.js';
+import { SysOpAgent, agentEnvOptions } from './sysop/agent.js';
+import { createReworder } from './sysop/llm.js';
 import type { SessionLifecycle } from './types.js';
 
 const PUBLIC_DIR = 'public';
@@ -63,6 +66,16 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   getDb();
 
   const registry = opts.registry ?? new SessionRegistry({ lifecycle });
+
+  // The ghost in the machine: one in-process loop, deterministic unless
+  // SYSOP_LLM_* says otherwise. It starts once the carrier is up.
+  const agent = new SysOpAgent({
+    db: getDb(),
+    line: getPartyLine(),
+    registry,
+    reworder: createReworder(),
+    ...agentEnvOptions(),
+  });
 
   const http = createServer((req, res) => {
     try {
@@ -122,6 +135,7 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
       const address = http.address();
       const bound = typeof address === 'object' && address !== null ? address.port : port;
       appendLog('SYSTEM', `GhostLine BBS raised the carrier on port ${bound}.`);
+      agent.start();
       console.log(`GhostLine BBS listening on http://localhost:${bound}`);
       resolve({
         http,
@@ -129,6 +143,7 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
         registry,
         port: bound,
         async stop(): Promise<void> {
+          agent.stop();
           registry.stop();
           // Any caller still on the line is asked to leave, then removed:
           // shutdown must always complete, even mid-ceremony. The test
