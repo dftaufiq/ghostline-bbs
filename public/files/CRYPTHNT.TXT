@@ -1,0 +1,35 @@
+Original work. Written for GhostLine BBS and dedicated to the public
+domain under CC0 1.0. Copy it, mangle it, upload it elsewhere.
+
+         THE CRYPT DOOR: UNOFFICIAL HINT SHEET
+
+ Collected from callers who made it back. Most did not make it back,
+ so this sheet is shorter than I would like.
+
+ GENERAL
+   - Read the room description. Then read it again. The room is
+     usually telling you something. Rarely the truth, but something.
+   - Do not rush. The dungeon is patient. You are not, which is why
+     you keep dying.
+   - Save your torch for the long corridors. Short ones can be
+     walked in the dark with some dignity.
+
+ COMBAT
+   - Retreat is a legal move. Dying heroically is also legal, but it
+     counts against your score.
+   - Skeletons are slow. Do not let that make you smug.
+   - Anything that whispers your handle is not a friend.
+
+ TREASURE
+   - The chest in the east room is trapped. So is the chest in the
+     west room. The chest in the middle is honest, which is worse.
+   - Gold is nice. Staying alive to spend it is nicer.
+
+ ESCAPE
+   - There is an exit. I put it there myself.
+   - If you find it, you will know. The screen will say so.
+   - If you do not find it, the screen will say that too.
+
+ Leaderboard rules: highest depth wins. The dead are scored fairly.
+
+ -- The SysOp (deceased, still on duty)

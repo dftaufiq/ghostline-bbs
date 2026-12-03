@@ -19,34 +19,34 @@ export const MAX_DESCRIPTION = 60;
 
 export const CATALOGUE_SOURCE: readonly CatalogueSource[] = [
   {
-    realName: 'OZYMNDAS.TXT',
-    displayName: 'OZYMNDAS.TXT',
-    description: 'Shelley. A king, some sand. Management changed.',
+    realName: 'GHSTRULE.TXT',
+    displayName: 'GHSTRULE.TXT',
+    description: 'House rules. Short. I wrote them in life.',
   },
   {
-    realName: 'INVICTUS.TXT',
-    displayName: 'INVICTUS.TXT',
-    description: 'Henley. Master of fate. I still check logs.',
+    realName: 'MODEMETQ.TXT',
+    displayName: 'MODEMETQ.TXT',
+    description: 'How to treat a phone line. And me.',
   },
   {
-    realName: 'JABBRWKY.TXT',
-    displayName: 'JABBRWKY.TXT',
-    description: 'Carroll. Slain beast, nonsense verbs. Mind it.',
+    realName: 'LOSTCALL.TXT',
+    displayName: 'LOSTCALL.TXT',
+    description: 'Callers who never logged off. Ask no one.',
   },
   {
-    realName: 'TYGER.TXT',
-    displayName: 'TYGER.TXT',
-    description: 'Blake. Burning bright. Do not feed the tyger.',
+    realName: 'SURVIVE.TXT',
+    displayName: 'SURVIVE.TXT',
+    description: 'Field manual, 1993. Still accurate.',
   },
   {
-    realName: 'ANNABEL.TXT',
-    displayName: 'ANNABEL.TXT',
-    description: 'Poe. Kingdom by the sea. Sad. Well kept.',
+    realName: 'CRYPTHNT.TXT',
+    displayName: 'CRYPTHNT.TXT',
+    description: 'Door game hints. The dungeon reads these too.',
   },
   {
-    realName: 'SONNET18.TXT',
-    displayName: 'SONNET18.TXT',
-    description: 'Shakespeare. Summer day. Eternal, like me.',
+    realName: 'NOCARRIR.TXT',
+    displayName: 'NOCARRIR.TXT',
+    description: 'A ghost story. Keep the fan running.',
   },
 ];
 

@@ -1,0 +1,35 @@
+Original work. Written for GhostLine BBS and dedicated to the public
+domain under CC0 1.0. Copy it, mangle it, upload it elsewhere.
+
+              A SHORT GUIDE TO MODEM ETIQUETTE
+
+ Calling a board is a small act of trust. You are asking a stranger's
+ machine to answer a stranger's phone line. Behave accordingly.
+
+ BEFORE YOU DIAL
+   - Check that no one in your house needs the phone. Mothers have
+     opinions about this, and they are correct.
+   - Turn off call waiting, or the beep will drop you mid-sentence.
+   - Know the hours. Some boards close at dawn. Mine does not close.
+
+ WHILE CONNECTED
+   - Do not hog the line. Other callers are redialing a busy signal
+     and growing older.
+   - Read before you post. Post before you complain.
+   - If a screen is slow, it is slow. Wait. Patience was the
+     original broadband.
+   - Never type your password where others can see it. Never type it
+     anywhere else, either.
+
+ WHEN IT GOES WRONG
+   - Line noise is nobody's fault. Do not blame the SysOp for static.
+     I will blame the static for you.
+   - If you get dropped, call back. Do not apologize. Just return.
+
+ WHEN YOU LEAVE
+   - Use the proper logoff. Hanging up mid-menu leaves a ghost in the
+     node, and I have enough of those.
+
+ Be kind, be brief, be gone by midnight if you can manage it.
+
+ -- The SysOp (deceased, still on duty)

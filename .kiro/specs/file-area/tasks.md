@@ -2,7 +2,7 @@
 
 Tasks cite requirements. Dependency: terminal-session tasks 1–9 (data layer, parser, screens, router) must exist first. No database work needed here.
 
-1. **Seed public-domain files** — add at least five public-domain texts to `public/files/` with in-world 8.3 filenames. [REQ-4.1]
+1. **Seed public-domain files** — add at least five public-domain texts to `public/files/` with in-world 8.3 filenames. [REQ-4.1] **[DONE: six original CC0 texts in the SysOp voice (GHSTRULE, MODEMETQ, LOSTCALL, SURVIVE, CRYPTHNT, NOCARRIR) instead of Gutenberg poems, because the build environment has no network and cannot reproduce existing works]**
 2. **Catalogue module** — `src/files/catalogue.ts`: static entry list, `loadCatalogue(filesDir)` validates existence via `fs.statSync`, logs warnings for missing files, returns `FileEntry[]` with real byte counts; unit tests (all present, some missing, empty dir). [REQ-4.1] **[DONE: catalogue.ts + catalogue.test.ts]**
 3. **`FileList` screen** — renders ANSI header (plain-text fallback), numbered catalogue table (display name, description, byte count, ≤ 80 cols), `Q` to exit, number to start ceremony, in-world error for unknown input; wired to the loaded catalogue. [REQ-1.1, REQ-5.1] **[DONE]**
 4. **`BaudCeremony` screen** — stateful screen: entry line, `setInterval` tick advancing a 30-char progress bar with `\r\x1b[K` updates, `CEREMONY_MS = 4000`, simulated byte counter, completion line, OSC 8 hyperlink emission, return to `FileList` on done. [REQ-2.1] **[DONE]**

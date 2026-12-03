@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer, request, type Server } from 'node:http';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { handleFileRequest } from '../../src/files/route.js';
@@ -148,6 +149,10 @@ test('non-/files paths are left alone', async () => {
 test('startServer routes /files/ through the handler', async () => {
   const srv = await startServer({ port: 0 });
   try {
+    const real = await raw(srv.port, '/files/GHSTRULE.TXT');
+    assert.equal(real.status, 200);
+    assert.deepEqual(real.body, readFileSync(join('public', 'files', 'GHSTRULE.TXT')));
+    assert.match(String(real.headers['content-disposition']), /^attachment/);
     const miss = await raw(srv.port, '/files/NOSUCH.TXT');
     assert.equal(miss.status, 404);
     assert.match(miss.body.toString('utf8'), /archive/);

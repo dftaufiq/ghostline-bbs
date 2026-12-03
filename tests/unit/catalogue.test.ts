@@ -96,3 +96,15 @@ test('setCatalogue overrides getCatalogue', () => {
   assert.deepEqual(getCatalogue(), []);
   setCatalogue(null);
 });
+
+test('shipped catalogue loads from public/files with all entries', () => {
+  const warns: string[] = [];
+  const list = loadCatalogue(join('public', 'files'), CATALOGUE_SOURCE, (m) => warns.push(m));
+  assert.deepEqual(warns, []);
+  assert.equal(list.length, 6);
+  assert.deepEqual(
+    list.map((e) => e.realName),
+    ['GHSTRULE.TXT', 'MODEMETQ.TXT', 'LOSTCALL.TXT', 'SURVIVE.TXT', 'CRYPTHNT.TXT', 'NOCARRIR.TXT'],
+  );
+  for (const e of list) assert.ok(e.bytes > 0, e.realName);
+});

@@ -9,8 +9,8 @@ import type { ScreenCtx } from '../../src/session/screen.js';
 import type { Session } from '../../src/types.js';
 
 const NORMAL: FileEntry[] = [
-  { id: 1, realName: 'OZYMNDAS.TXT', displayName: 'OZYMNDAS.TXT', description: 'Shelley. A king, some sand. Management changed.', bytes: 1234 },
-  { id: 2, realName: 'TYGER.TXT', displayName: 'TYGER.TXT', description: 'Blake. Burning bright.', bytes: 38912 },
+  { id: 1, realName: 'GHSTRULE.TXT', displayName: 'GHSTRULE.TXT', description: 'House rules. Short. I wrote them in life.', bytes: 1234 },
+  { id: 2, realName: 'CRYPTHNT.TXT', displayName: 'CRYPTHNT.TXT', description: 'Door game hints.', bytes: 38912 },
 ];
 
 function session(): Session {

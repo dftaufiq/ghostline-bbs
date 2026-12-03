@@ -20,8 +20,8 @@ import type { ScreenCtx, Screen } from '../../src/session/screen.js';
 import type { ScreenId, Session } from '../../src/types.js';
 
 const ENTRIES: FileEntry[] = [
-  { id: 1, realName: 'OZYMNDAS.TXT', displayName: 'OZYMNDAS.TXT', description: 'Shelley. A king, some sand.', bytes: 1234 },
-  { id: 2, realName: 'TYGER.TXT', displayName: 'TYGER.TXT', description: 'Blake. Burning bright.', bytes: 38912 },
+  { id: 1, realName: 'GHSTRULE.TXT', displayName: 'GHSTRULE.TXT', description: 'House rules. Short.', bytes: 1234 },
+  { id: 2, realName: 'CRYPTHNT.TXT', displayName: 'CRYPTHNT.TXT', description: 'Door game hints.', bytes: 38912 },
 ];
 
 function setup(screen: ScreenId = 'files') {
@@ -55,7 +55,7 @@ test('list render shows entries, sizes with separators, <= 80 cols', () => {
   setCatalogue(ENTRIES);
   const t = setup();
   const r = fileListScreen.render(t.session);
-  assert.match(r, /OZYMNDAS\.TXT/);
+  assert.match(r, /GHSTRULE\.TXT/);
   assert.match(r, /38,912/);
   assertWidth(r);
 });
@@ -90,10 +90,10 @@ test('valid number runs the ceremony to the OSC 8 link and back to the list', ()
   fileListScreen.onLine('2', t.ctx);
   assert.equal(t.session.screen, 'file-ceremony');
   assert.ok(ceremonyActive(t.session));
-  assert.match(fileCeremonyScreen.render(t.session), /TYGER\.TXT/);
+  assert.match(fileCeremonyScreen.render(t.session), /CRYPTHNT\.TXT/);
   for (let i = 0; i < STEPS; i++) ceremonyTick(t.session);
   const text = t.text();
-  assert.match(text, /\x1b\]8;;\/files\/TYGER\.TXT\x07[^\x07]+\x1b\]8;;\x07/);
+  assert.match(text, /\x1b\]8;;\/files\/CRYPTHNT\.TXT\x07[^\x07]+\x1b\]8;;\x07/);
   assert.match(text, /100%  38,912 bytes/);
   assert.equal(t.session.screen, 'files');
   assert.ok(!ceremonyActive(t.session));
