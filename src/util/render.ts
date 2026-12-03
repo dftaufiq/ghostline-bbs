@@ -63,6 +63,10 @@ export function sanitizeBody(text: string, width = 80): string[] {
   for (const line of clean.split('\n')) {
     if (line.trim().length === 0) {
       out.push('');
+    } else if (line.length <= width) {
+      // Already fits: keep it as written, so block-letter art and tables
+      // keep their spacing. Tabs become single spaces (no tab stops here).
+      out.push(line.replace(/\t/g, ' ').trimEnd());
     } else {
       out.push(...wrapLine(line, width));
     }

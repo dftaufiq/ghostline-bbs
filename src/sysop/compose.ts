@@ -4,6 +4,7 @@
 // Same inputs, same string. Nothing here touches a clock or a database.
 import { hash32 } from '../chat/announcements.js';
 import { wrapLine } from '../util/render.js';
+import { renderHeader } from './art.js';
 
 export const SIGNOFF = '— The SysOp (deceased, still on duty)';
 
@@ -207,4 +208,13 @@ export function composeBulletinBody(day: DayData): string {
       : 'Top door scores: ' + scores.map((s, i) => `${i + 1}. ${s.handle} ${s.score}`).join(', ') + '.',
   );
   return `${paragraphs(paras)}\n\n${SIGNOFF}`;
+}
+
+/**
+ * The full bulletin: block-letter header with the summarized day's date
+ * embedded, then the prose and sign-off (REQ-4.1).
+ */
+export function composeBulletin(day: DayData): string {
+  const header = renderHeader('BULLETIN', dateKeyMs(day.dateKey) ?? Number.NaN);
+  return `${header.join('\n')}\n\n${composeBulletinBody(day)}`;
 }
