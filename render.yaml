@@ -1,0 +1,19 @@
+# GhostLine BBS — Render Blueprint (free web service)
+# Deploy: connect this repo in the Render dashboard (or `render blueprint launch`),
+# the service builds and starts automatically. Free instances sleep after
+# inactivity (first visit after idle takes ~30-60s to wake) and the filesystem
+# is ephemeral, so the SQLite board resets when the instance restarts — the
+# SysOp posts its daily bulletin on first tick (SYSOP_BULLETIN_NOW=1) so the
+# board is never empty for long.
+services:
+  - type: web
+    name: ghostline-bbs
+    env: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SYSOP_BULLETIN_NOW
+        value: "1"
