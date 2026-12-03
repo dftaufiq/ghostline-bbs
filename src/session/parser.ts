@@ -18,6 +18,9 @@ const SCREEN_COMMANDS: Record<ScreenId, Set<string>> = {
   chat: new Set(['Q']),
   // The door game reads its own commands (Q, SCORES, moves); only the globals are routed.
   door: new Set(),
+  files: new Set(['Q', 'QUIT']),
+  // The ceremony is not interactive; only the globals are routed.
+  'file-ceremony': new Set(),
 };
 
 function commandsFor(screenId: ScreenId): Set<string> {

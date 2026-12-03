@@ -5,9 +5,6 @@ import { UNKNOWN_CMD } from './screen.js';
 import { parseLine } from './parser.js';
 import { leaderboardText } from '../door/leaderboard.js';
 
-export const WING_DARK =
-  'That wing of the board is still dark. The rewiring continues. Try Messages [M] meanwhile.';
-
 function options(): string {
   return [
     `${C.bright}${C.cyan}[M]${C.reset} Messages       Read and leave word on the boards`,
@@ -60,8 +57,7 @@ export const menuScreen: Screen = {
         ctx.refresh();
         return;
       case 'FILES':
-        ctx.io.write(`\n${WING_DARK}\n\n`);
-        ctx.refresh();
+        ctx.go('files');
         return;
       case 'WHO':
         ctx.io.write(

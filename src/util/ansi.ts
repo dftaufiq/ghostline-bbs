@@ -21,6 +21,7 @@ const FALLBACKS: Record<string, string> = {
   banner: `${C.cyan}G H O S T L I N E   B B S${C.reset}
 ${C.dim}the board that refused to die${C.reset}`,
   boards: `${C.cyan}M E S S A G E   B O A R D S${C.reset}`,
+  files: `${C.green}F I L E   A R E A${C.reset}\n${C.dim}public domain, 1993 style. no uploads. no refunds.${C.reset}`,
   'door-title': `${C.magenta}C R Y P T   O F   T H E   D E A D   M O D E M${C.reset}`,
   'door-escape': `${C.yellow}D A Y L I G H T .   Y O U   E S C A P E D .${C.reset}`,
   'door-death': `${C.red}N O   C A R R I E R .   Y O U   D I E D .${C.reset}`,

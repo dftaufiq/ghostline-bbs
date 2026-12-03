@@ -8,7 +8,7 @@ import type { Screen, ScreenCtx } from './screen.js';
 import { IN_WORLD_ERROR } from './screen.js';
 import { parseLine } from './parser.js';
 import { SCREENS } from './screens.js';
-import { WING_DARK } from './menu.js';
+import { cancelCeremony } from '../files/screens.js';
 import { leave } from '../chat/membership.js';
 import { C, hr } from '../util/ansi.js';
 
@@ -43,8 +43,7 @@ export function routeHotkey(key: string, ctx: ScreenCtx): void {
         ctx.go('door');
         return;
       case 'F':
-        ctx.io.write(`\n${WING_DARK}\n\n`);
-        ctx.refresh();
+        ctx.go('files');
         return;
       case 'L':
         ctx.go('login-info');
@@ -112,6 +111,7 @@ function showHelp(ctx: ScreenCtx, screens: ScreenMap = SCREENS): void {
 }
 
 function bye(ctx: ScreenCtx): void {
+  cancelCeremony(ctx.session);
   leave(ctx.session, 'bye', { pusher: ctx.io.pusher });
   ctx.io.write(`\n${BYE_SEQUENCE}\n`);
   ctx.io.close('Requested logoff.');

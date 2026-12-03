@@ -23,6 +23,8 @@ const SCREEN_IDS: ScreenId[] = [
   'compose-reply',
   'chat',
   'door',
+  'files',
+  'file-ceremony',
 ];
 
 const arbitraryScreen = fc.constantFrom<ScreenId>(...SCREEN_IDS);

@@ -16,6 +16,7 @@ import { getPartyLine } from './chat/partyLine.js';
 import { SysOpAgent, agentEnvOptions } from './sysop/agent.js';
 import { createReworder } from './sysop/llm.js';
 import { initCatalogue } from './files/catalogue.js';
+import { cancelCeremony } from './files/screens.js';
 import { handleFileRequest } from './files/route.js';
 import type { SessionLifecycle } from './types.js';
 
@@ -48,7 +49,12 @@ function serveStatic(req: IncomingMessage, res: ServerResponse): void {
 }
 
 /** Party-line cleanup when a retained session expires; the door game (module 4) plugs in here too. */
-const lifecycle: SessionLifecycle = partyLineLifecycle;
+const lifecycle: SessionLifecycle = {
+  onSessionEnd(session) {
+    cancelCeremony(session);
+    partyLineLifecycle.onSessionEnd(session);
+  },
+};
 
 export interface RunningServer {
   http: Server;
