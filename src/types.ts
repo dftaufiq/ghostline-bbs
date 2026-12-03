@@ -9,7 +9,8 @@ export type ScreenId =
   | 'thread-view'
   | 'compose-post'
   | 'compose-reply'
-  | 'chat';
+  | 'chat'
+  | 'door';
 
 /** Result of the pure command parser. */
 export type ParseResult =
@@ -137,6 +138,14 @@ export interface Events {
   CHAT_JOINED: { handle: string };
   CHAT_LEFT: { handle: string; reason: string };
   PAGE_SYSOP: { handle: string; message: string };
+  RUN_FINISHED: {
+    userId: number;
+    handle: string;
+    score: number;
+    turns: number;
+    outcome: 'ESCAPED' | 'DIED';
+    runId: number;
+  };
 }
 
 /**

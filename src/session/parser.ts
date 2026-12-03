@@ -6,7 +6,7 @@ import type { ParseResult, ScreenId } from '../types.js';
 const GLOBAL = new Set(['HELP', 'BYE', 'MENU']);
 
 const SCREEN_COMMANDS: Record<ScreenId, Set<string>> = {
-  menu: new Set(['BOARDS', 'CHAT', 'DOOR', 'FILES', 'INFO', 'LOG', 'WHO']),
+  menu: new Set(['BOARDS', 'CHAT', 'DOOR', 'FILES', 'INFO', 'LOG', 'WHO', 'SCORES']),
   'login-info': new Set(),
   'caller-log': new Set(),
   'board-list': new Set(['BOARDS', 'Q', 'QUIT']),
@@ -16,6 +16,8 @@ const SCREEN_COMMANDS: Record<ScreenId, Set<string>> = {
   'compose-reply': new Set(['ABORT', 'SEND']),
   // Chat lines are talk, not commands; the router hands them to ChatScreen.
   chat: new Set(['Q']),
+  // The door game reads its own commands (Q, SCORES, moves); only the globals are routed.
+  door: new Set(),
 };
 
 function commandsFor(screenId: ScreenId): Set<string> {

@@ -22,6 +22,7 @@ const SCREEN_IDS: ScreenId[] = [
   'compose-post',
   'compose-reply',
   'chat',
+  'door',
 ];
 
 const arbitraryScreen = fc.constantFrom<ScreenId>(...SCREEN_IDS);

@@ -12,6 +12,7 @@ import {
 } from '../boards/screens.js';
 
 import { chatScreen } from '../chat/chatScreen.js';
+import { doorScreen } from '../door/screen.js';
 
 export const SCREENS: Record<ScreenId, Screen> = {
   menu: menuScreen,
@@ -23,6 +24,7 @@ export const SCREENS: Record<ScreenId, Screen> = {
   'compose-post': composePostScreen,
   'compose-reply': composeReplyScreen,
   chat: chatScreen,
+  door: doorScreen,
 };
 
 export function getScreen(id: ScreenId): Screen {
